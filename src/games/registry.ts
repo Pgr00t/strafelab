@@ -8,6 +8,12 @@ export const games: GameModule[] = [
     status: 'ready',
     // Above 34% of the weapon's top speed, movement starts to add inaccuracy.
     rules: { accurateBelow: 0.34, oppositeKeyMatters: true },
+    // Source's movement formula: sv_friction 5.2, sv_accelerate 5.5, sv_stopspeed 80, for an AK-47 at 215 units per second.
+    drill: {
+      weapon: 'AK-47', topSpeed: 215,
+      movement: { push: 5.5, drag: 5.2, minDragSpeed: 80 / 215, brake: 0, turn: 0 },
+      basis: "It uses Counter-Strike's published movement settings with an AK-47, checked against the sample match.",
+    },
     sideNames: ['T', 'CT'],
     mapSpan: 1700,
     note: '',
@@ -27,6 +33,12 @@ export const games: GameModule[] = [
     // Riot set this "deadzone" to 27.5% of the weapon's running speed in patch 3.0.
     // Letting go stops a runner in about 95 ms, and the opposite key saves only about 10 ms of that.
     rules: { accurateBelow: 0.275, oppositeKeyMatters: false },
+    // Fitted to five clean stops and five clean starts in the sample recording.
+    drill: {
+      weapon: 'Vandal', topSpeed: 540,
+      movement: { push: 4.4, drag: 3.4, minDragSpeed: 0, brake: 5.6, turn: 3.4 },
+      basis: 'Riot does not publish its movement formula, so this copies the few stops and starts in a short recording.',
+    },
     sideNames: ['Attack', 'Defense'],
     mapSpan: 3200,
     note: '',
@@ -44,6 +56,7 @@ export const games: GameModule[] = [
     name: 'Apex Legends',
     status: 'planned',
     rules: { accurateBelow: 1, oppositeKeyMatters: false },
+    drill: null,
     sideNames: ['Squad', 'Enemies'],
     mapSpan: 1700,
     note: 'Planned. Apex has no replay file for normal matches, so it needs its own data source and metrics.',

@@ -21,6 +21,21 @@ Open the address it prints, pick your game, then drop in a match file or try the
 
 **Valorant:** open Career, then Match History, and download a match's replay. On Windows the `.vrf` file is saved in `%LOCALAPPDATA%\VALORANT\Saved\Demos`. Players are listed by agent, not by name.
 
+## Practice
+
+Choose **Practice** at the top to train the rhythm: strafe, let your speed dip under the line, shoot, and move again.
+
+![The practice drill, with keys, crosshair and a live speed graph](docs/practice.png)
+
+- **Watch** the demonstration first. It plays the keys and clicks in slow motion.
+- **Try it yourself** with A, D and the mouse button (or Space) for 30 seconds of game time. The crosshair closes and turns blue when a shot would be accurate, and every shot is marked on time, early or late.
+- **Look back** over the drill afterwards, with one tip on what to change. A clean stop is a quick stop with a shot in it.
+
+The drill is a simulation, so use it to learn the timing and then confirm it in a replay. It leaves out aim, recoil and screen or network delay.
+
+- **CS2** uses the game's movement settings (friction 5.2, acceleration 5.5, stop speed 80) and an AK-47. From full speed it takes about 200 ms to get under the line by letting go and about 75 ms with the opposite key, close to the sample match.
+- **Valorant** has no published formula. The drill is fitted to five stops and five starts in the sample recording, made with a pistol or knife, and applies them to the Vandal.
+
 ## What the numbers mean
 
 | Number | Meaning |
@@ -66,6 +81,8 @@ Shotguns and the Zeus are left out of the accuracy numbers, because speed matter
 
 1. An entry in `src/games/registry.ts` with its name and accuracy rule.
 2. A loader that turns its files into the `Match` type in `src/core/types.ts`. `src/games/cs2` is the example to follow.
+
+For the practice drill, add the game's movement to its `drill` entry in the registry, or leave it `null`.
 
 The CS2 and Valorant loaders are connected. Apex Legends appears in the game switcher as planned, and will also need metrics of its own.
 

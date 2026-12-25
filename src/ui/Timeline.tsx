@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { speedRatio, type Fight, type JudgedShot } from '../core/analysis'
 import { Key, type GameRules, type Match } from '../core/types'
 
-const LANES: [string, number][] = [['W', Key.W], ['A', Key.A], ['S', Key.S], ['D', Key.D], ['Crouch', Key.Crouch], ['Walk', Key.Walk]]
+type Lane = [name: string, key: number]
+const LANES: Lane[] = [['W', Key.W], ['A', Key.A], ['S', Key.S], ['D', Key.D], ['Crouch', Key.Crouch], ['Walk', Key.Walk]]
 const LEFT = 58
 const RIGHT = 14
 const TOP = 14
 const PLOT = 190
 const LANE = 17
 const LANES_AT = TOP + PLOT + 30
-const HEIGHT = LANES_AT + LANES.length * LANE + 6
 const TOP_RATIO = 1.1
 
 const VERDICT: Record<JudgedShot['verdict'], string> = { accurate: 'Accurate', moving: 'Too fast', air: 'In the air' }
@@ -23,9 +23,16 @@ interface Props {
   to: number
   tick: number
   onSeek: (t: number) => void
+  /** Rows under the graph. */
+  lanes?: Lane[]
+  /** Tick that counts as 0 seconds. The start of the graph by default. */
+  zero?: number
+  /** Text above each shot. */
+  shotLabel?: (s: JudgedShot) => string
 }
 
-export function Timeline({ match, rules, player, fight, from, to, tick, onSeek }: Props) {
+export function Timeline({ match, rules, player, fight, from, to, tick, onSeek, lanes = LANES, zero = from, shotLabel }: Props) {
+  const height = LANES_AT + lanes.length * LANE + 6
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(800)
   const [hover, setHover] = useState<number | null>(null)
@@ -44,7 +51,7 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek }
     let line = ''
     for (let t = from; t <= to; t++) line += `${line ? 'L' : 'M'}${x(t).toFixed(1)} ${y(speedRatio(track, t - match.firstTick)).toFixed(1)}`
     const bars: { lane: number; a: number; b: number }[] = []
-    LANES.forEach(([, bit], lane) => {
+    lanes.forEach(([, bit], lane) => {
       let start = -1
       for (let t = from; t <= to + 1; t++) {
         const down = t <= to && (track.keys[t - match.firstTick] & bit) !== 0
@@ -66,7 +73,9 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek }
 
   const seconds = (to - from) / match.tickRate
   const step = [0.25, 0.5, 1, 2, 5, 10, 20].find((s) => seconds / s <= width / 90) ?? 30
-  const marks = Array.from({ length: Math.floor(seconds / step) + 1 }, (_, i) => i * step)
+  const firstMark = Math.max(0, Math.ceil((from - zero) / match.tickRate / step))
+  const lastMark = Math.floor((to - zero) / match.tickRate / step)
+  const marks = Array.from({ length: Math.max(0, lastMark - firstMark + 1) }, (_, i) => (firstMark + i) * step)
   const shown = hover ?? Math.floor(tick)
   const i = shown - match.firstTick
   // Snap to a nearby shot, so a 10-pixel dot is easy to read.
@@ -74,7 +83,7 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek }
     const d = Math.abs(s.tick - shown)
     return d <= ((to - from) / inner) * 8 && (!best || d < Math.abs(best.tick - shown)) ? s : best
   }, null)
-  const keys = LANES.filter(([, bit]) => track.keys[i] & bit).map(([n]) => n)
+  const keys = lanes.filter(([, bit]) => track.keys[i] & bit).map(([n]) => n)
   const lineY = y(rules.accurateBelow)
   const stop = fight.quickStops.find((q) => shown >= q.start && shown <= q.end)
 
@@ -91,7 +100,7 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek }
         </ul>
       </figcaption>
       <p className="readout" aria-live="off">
-        <span>{((shown - from) / match.tickRate).toFixed(2)} s</span>
+        <span>{Math.max(0, (shown - zero) / match.tickRate).toFixed(2)} s</span>
         <span>{Math.round(speedRatio(track, i) * 100)}% speed</span>
         <span>{keys.length ? keys.join(' + ') : 'No keys'}</span>
         {shot && (
@@ -111,7 +120,7 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek }
       <div ref={box}>
         <svg
           width={width}
-          height={HEIGHT}
+          height={height}
           role="img"
           aria-label={`Speed over ${seconds.toFixed(1)} seconds with ${fight.shots.length} shots marked`}
           onPointerMove={(e) => {
@@ -123,11 +132,12 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek }
         >
           <rect x={LEFT} y={lineY} width={inner} height={TOP + PLOT - lineY} className="zone" />
           {fight.quickStops.map((q) => {
-            const w = x(q.end + 1) - x(q.start)
+            const a = x(Math.max(from, q.start))
+            const w = x(Math.min(to, q.end + 1)) - a
             return (
               <g key={q.start}>
-                <rect x={x(q.start)} y={lineY} width={w} height={TOP + PLOT - lineY} className={q.shots ? 'stop used' : 'stop'} />
-                {w >= 19 && <text x={x(q.start) + w / 2} y={lineY - 5} textAnchor="middle">{Math.round(q.slowMs)}</text>}
+                <rect x={a} y={lineY} width={w} height={TOP + PLOT - lineY} className={q.shots ? 'stop used' : 'stop'} />
+                {w >= 19 && <text x={a + w / 2} y={lineY - 5} textAnchor="middle">{Math.round(q.slowMs)}</text>}
               </g>
             )
           })}
@@ -140,10 +150,10 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek }
           <line x1={LEFT} x2={LEFT + inner} y1={lineY} y2={lineY} className="limit" />
           <text x={LEFT - 8} y={lineY + 4} textAnchor="end" className="strong">{+(rules.accurateBelow * 100).toFixed(1)}%</text>
           {marks.map((s) => (
-            <text key={s} x={x(from + s * match.tickRate)} y={TOP + PLOT + 17} textAnchor={s ? 'middle' : 'start'}>{s} s</text>
+            <text key={s} x={x(zero + s * match.tickRate)} y={TOP + PLOT + 17} textAnchor={zero + s * match.tickRate > from ? 'middle' : 'start'}>{s} s</text>
           ))}
           <path d={drawing.line} className="speed" />
-          {LANES.map(([name], n) => (
+          {lanes.map(([name], n) => (
             <g key={name}>
               <text x={LEFT - 8} y={LANES_AT + n * LANE + 12} textAnchor="end">{name}</text>
               <line x1={LEFT} x2={LEFT + inner} y1={LANES_AT + (n + 1) * LANE} y2={LANES_AT + (n + 1) * LANE} className="grid" />
@@ -152,10 +162,13 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek }
           {drawing.bars.map((b, n) => (
             <rect key={n} x={x(b.a)} width={Math.max(1.5, x(Math.min(b.b, to)) - x(b.a))} y={LANES_AT + b.lane * LANE + 3} height={LANE - 5} rx={2} className="key" />
           ))}
-          <line x1={x(tick)} x2={x(tick)} y1={TOP} y2={HEIGHT} className="now" />
-          {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={TOP} y2={HEIGHT} className="hover" />}
+          <line x1={x(tick)} x2={x(tick)} y1={TOP} y2={height} className="now" />
+          {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={TOP} y2={height} className="hover" />}
           {fight.shots.map((s) => (
-            <Dot key={s.index} cx={x(s.tick)} cy={y(s.ratio)} verdict={s.verdict} />
+            <g key={s.index}>
+              {shotLabel && <text x={x(s.tick)} y={y(s.ratio) - 11} textAnchor="middle" className="strong halo-text">{shotLabel(s)}</text>}
+              <Dot cx={x(s.tick)} cy={y(s.ratio)} verdict={s.verdict} />
+            </g>
           ))}
         </svg>
       </div>

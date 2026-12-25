@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Match } from '../core/types'
 import { gameById, games } from '../games/registry'
+import { Practice } from './Practice'
 import { Review } from './Review'
 import { openMatch, openSample, STAGE_TEXT } from './open'
 
@@ -10,11 +11,13 @@ export function App() {
   const [gameId, setGameId] = useState('cs2')
   const [state, setState] = useState<State>({ at: 'start' })
   const [over, setOver] = useState(false)
+  const [practising, setPractising] = useState(false)
   const game = gameById(gameId)
   const files = game.status === 'ready' ? game.files : null
   const loading = state.at === 'loading'
 
   const open = useCallback(async (load: () => Promise<Match>, text: string, sample: boolean) => {
+    setPractising(false)
     setState({ at: 'loading', text })
     try {
       setState({ at: 'review', match: await load(), sample })
@@ -74,7 +77,11 @@ export function App() {
             ))}
           </select>
         </label>
-        {state.at === 'review' && (
+        <nav className="modes" aria-label="Mode">
+          <button className={practising ? '' : 'on'} aria-current={!practising} onClick={() => setPractising(false)}>Review</button>
+          <button className={practising ? 'on' : ''} aria-current={practising} disabled={loading} onClick={() => setPractising(true)}>Practice</button>
+        </nav>
+        {state.at === 'review' && !practising && (
           <>
             <span className="where">
               {state.match.map}, {state.match.rounds.length} {state.match.rounds.length === 1 ? 'round' : 'rounds'}{state.sample ? ', sample' : ''}
@@ -84,7 +91,9 @@ export function App() {
         )}
       </header>
 
-      {state.at === 'review' ? (
+      {practising ? (
+        <Practice key={game.id} game={game} />
+      ) : state.at === 'review' ? (
         <Review key={state.match.firstTick + state.match.map} match={state.match} game={game} />
       ) : (
         <main className="start">

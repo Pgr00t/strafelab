@@ -85,6 +85,29 @@ export interface GameRules {
   oppositeKeyMatters: boolean
 }
 
+/** Side-to-side movement for the practice drill. Speeds are shares of top speed, rates are per second. */
+export interface MovementModel {
+  /** Speed gained while a key is held. */
+  push: number
+  /** Speed lost in proportion to current speed. */
+  drag: number
+  /** Below this speed, drag stops shrinking. */
+  minDragSpeed: number
+  /** Extra constant loss when no key is held. */
+  brake: number
+  /** Extra drag while the held key points against the movement. */
+  turn: number
+}
+
+export interface DrillRules {
+  weapon: string
+  /** In the game's own units per second. */
+  topSpeed: number
+  movement: MovementModel
+  /** How the simulated movement was made, in words for the player. */
+  basis: string
+}
+
 export type Stage = 'events' | 'movement' | 'building'
 
 /** What a game's background reader sends back. */
@@ -107,6 +130,8 @@ export interface GameModule {
   name: string
   status: 'ready' | 'planned'
   rules: GameRules
+  /** Movement for the practice drill. Null if there is no drill for this game. */
+  drill: DrillRules | null
   sideNames: [string, string]
   /** Height of the close-up map view, in the game's own distance units. */
   mapSpan: number
