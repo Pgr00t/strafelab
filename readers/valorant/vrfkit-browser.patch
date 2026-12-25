@@ -1,0 +1,30 @@
+diff --git a/crates/vrfkit/src/pass.rs b/crates/vrfkit/src/pass.rs
+index ee2264d..83dfc6f 100644
+--- a/crates/vrfkit/src/pass.rs
++++ b/crates/vrfkit/src/pass.rs
+@@ -82,6 +82,25 @@ pub(crate) fn for_each_chunk(
+     mut on_chunk: impl FnMut(Chunk<'_>) -> Result<(), CliError>,
+ ) -> Result<u64, CliError> {
+     let (compressed, encrypted) = (replay.compressed, replay.encrypted);
++    if cfg!(target_family = "wasm") {
++        // A browser page has no threads to spawn, so decompress in place.
++        let mut unknown = 0;
++        for chunk in replay.chunks(data) {
++            let (kind, payload) = chunk?;
++            match kind {
++                ChunkType::ReplayData => {
++                    let (plain, unread) =
++                        decompress_replay_data_with_trailing(payload, compressed, encrypted)?;
++                    on_chunk(Chunk::ReplayData(&plain, unread))?;
++                }
++                ChunkType::Checkpoint => on_chunk(Chunk::Checkpoint(payload))?,
++                ChunkType::Event => on_chunk(Chunk::Event(payload))?,
++                ChunkType::Header => {}
++                ChunkType::Unknown(_) => unknown += 1,
++            }
++        }
++        return Ok(unknown);
++    }
+     thread::scope(|scope| {
+         // Rendezvous: the helper holds at most one decompressed chunk ahead.
+         let (tx, rx) = sync_channel(0);

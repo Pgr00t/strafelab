@@ -2,7 +2,7 @@
   "name": "strafelab",
   "private": true,
   "version": "0.1.0",
-  "description": "Review your shooter matches: speed, keys and shot timing. CS2 first.",
+  "description": "Review your shooter matches: speed, keys and shot timing. For CS2 and Valorant.",
   "license": "MIT",
   "type": "module",
   "engines": {

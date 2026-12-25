@@ -120,7 +120,7 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek }
             </g>
           ))}
           <line x1={LEFT} x2={LEFT + inner} y1={lineY} y2={lineY} className="limit" />
-          <text x={LEFT - 8} y={lineY + 4} textAnchor="end" className="strong">{Math.round(rules.accurateBelow * 100)}%</text>
+          <text x={LEFT - 8} y={lineY + 4} textAnchor="end" className="strong">{+(rules.accurateBelow * 100).toFixed(1)}%</text>
           {marks.map((s) => (
             <text key={s} x={x(from + s * match.tickRate)} y={TOP + PLOT + 17} textAnchor={s ? 'middle' : 'start'}>{s} s</text>
           ))}

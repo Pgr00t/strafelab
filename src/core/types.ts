@@ -95,8 +95,8 @@ export interface GameFiles {
   prompt: string
   helpTitle: string
   help: string
-  /** Address of the built-in sample match, if there is one. */
-  sample: string | null
+  /** The built-in sample, if there is one. */
+  sample: { url: string; label: string } | null
   createWorker: () => Worker
 }
 
@@ -106,6 +106,8 @@ export interface GameModule {
   status: 'ready' | 'planned'
   rules: GameRules
   sideNames: [string, string]
+  /** Height of the close-up map view, in the game's own distance units. */
+  mapSpan: number
   /** Shown instead of the file picker while the game is planned. */
   note: string
   /** Null until the game's reader is connected. */

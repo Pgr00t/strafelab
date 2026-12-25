@@ -4,7 +4,6 @@ import { Flag, type Match } from '../core/types'
 import { alive } from './Review'
 
 const CELL = 24
-const CLOSE_UP = 1700
 
 /** The floor plan is drawn from where players walked, so any map works without artwork. */
 function footprint(match: Match) {
@@ -29,9 +28,10 @@ interface Props {
   tick: number
   shots: JudgedShot[]
   sideNames: [string, string]
+  mapSpan: number
 }
 
-export function MapView({ match, player, round, tick, shots, sideNames }: Props) {
+export function MapView({ match, player, round, tick, shots, sideNames, mapSpan }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const plan = useMemo(() => footprint(match), [match])
   const [whole, setWhole] = useState(false)
@@ -71,7 +71,7 @@ export function MapView({ match, player, round, tick, shots, sideNames }: Props)
       return { x: t.x[i] + (t.x[j] - t.x[i]) * f, y: t.y[i] + (t.y[j] - t.y[i]) * f, yaw: (t.yaw[i] / 10) * (Math.PI / 180) }
     }
     const me = at(player)
-    const span = whole ? Math.max((plan.x1 - plan.x0) / (width - 40), (plan.y1 - plan.y0) / (height - 40)) : CLOSE_UP / height
+    const span = whole ? Math.max((plan.x1 - plan.x0) / (width - 40), (plan.y1 - plan.y0) / (height - 40)) : mapSpan / height
     const [cx, cy] = whole ? [(plan.x0 + plan.x1) / 2, (plan.y0 + plan.y1) / 2] : [me.x, me.y]
     const X = (v: number) => width / 2 + (v - cx) / span
     const Y = (v: number) => height / 2 - (v - cy) / span
@@ -129,7 +129,7 @@ export function MapView({ match, player, round, tick, shots, sideNames }: Props)
       g.strokeText(match.players[p].name, px, py - r - 8)
       g.fillText(match.players[p].name, px, py - r - 8)
     }
-  }, [match, plan, player, sides, tick, shots, whole, width, dark])
+  }, [match, plan, player, sides, tick, shots, whole, width, dark, mapSpan])
 
   return (
     <figure className="map">

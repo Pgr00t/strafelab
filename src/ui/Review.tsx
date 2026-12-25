@@ -137,7 +137,7 @@ export function Review({ match, game }: { match: Match; game: GameModule }) {
               <span className="hint">Space plays, arrow keys step one tick</span>
             </div>
             <Timeline match={match} rules={game.rules} player={player} fight={fight} from={from} to={to} tick={tick} onSeek={(t) => { setPlaying(false); seek(t) }} />
-            <MapView match={match} player={player} round={fight.round} tick={tick} shots={fight.shots} sideNames={game.sideNames} />
+            <MapView match={match} player={player} round={fight.round} tick={tick} shots={fight.shots} sideNames={game.sideNames} mapSpan={game.mapSpan} />
           </div>
         </section>
       ) : (

@@ -1,10 +1,10 @@
 # Strafelab
 
-Strafelab reads a finished Counter-Strike 2 match and shows how fast you were moving at every bullet, which keys you pressed, and how long you waited after stopping.
+Strafelab reads a finished Counter-Strike 2 or Valorant match and shows how fast you were moving at every bullet, which keys you pressed, and how long you waited after stopping.
 
 ![A fight in Strafelab, with speed, shots and keys on one timeline](docs/screenshot.png)
 
-It runs in your browser. The demo file stays on your computer. Strafelab only reads that file and never touches the running game.
+It runs in your browser. The match file stays on your computer. Strafelab only reads that file and never touches the running game.
 
 ## Run it
 
@@ -15,17 +15,19 @@ npm install
 npm run dev
 ```
 
-Open the address it prints, then drop in a `.dem` file or try the sample match.
+Open the address it prints, pick your game, then drop in a match file or try the sample.
 
-To find your demos in CS2, open Watch, then Your Matches, and download a match. The file is saved in `csgo/replays`. Unpack `.gz`, `.bz2` or `.zst` files first. CS:GO demos can't be read.
+**Counter-Strike 2:** open Watch, then Your Matches, and download a match. The file is saved in `csgo/replays`. Unpack `.gz`, `.bz2` or `.zst` files first. CS:GO demos can't be read.
+
+**Valorant:** open Career, then Match History, and download a match's replay. On Windows the `.vrf` file is saved in `%LOCALAPPDATA%\VALORANT\Saved\Demos`. Players are listed by agent, not by name.
 
 ## What the numbers mean
 
 | Number | Meaning |
 | --- | --- |
-| Accurate shot | Speed was at or below 34% of the weapon's top speed, with both feet on the ground |
+| Accurate shot | Speed was at or below the game's accuracy line, with both feet on the ground. The line is 34% of the weapon's top speed in CS2 and 27.5% in Valorant |
 | Opening bullet | First bullet after at least 0.4 seconds without firing |
-| Stop to shot | Time from dropping below the 34% line to firing |
+| Stop to shot | Time from dropping below the accuracy line to firing |
 | Counter-strafed | The opposite movement key was pressed to stop |
 | Key presses in fights | Movement and crouch presses per minute, from one second before the first shot to the last |
 
@@ -33,9 +35,24 @@ Shotguns and the Zeus are left out of the accuracy numbers, because speed matter
 
 ### How far to trust it
 
+**Counter-Strike 2**
+
 - Demos store 64 samples per second, so times are accurate to about 16 ms.
 - CS2 also writes its own inaccuracy value for each bullet. On one matchmaking demo, 170 of 177 clean opening bullets agreed with Strafelab's verdict. Snipers, crouched shots and airborne shots were not part of that check.
 - An accurate shot can still miss. Recoil, a recent landing or an unscoped sniper add error that the 34% line does not cover.
+
+**Valorant**
+
+- This is an early version. It has only been tried on seven short practice recordings with one player each, from patches 12.08 to 13.01. Kills, enemy damage and full ten-player matches have not been checked against a real file yet.
+- Replays store 128 samples per second. In those recordings, all 15 shots taken during rounds started within 1 cm of where the shooter was recorded standing, but only one of them was fired while moving.
+- Replays store the direction a player asked to move in, not the keys. W, A, S and D are worked out from that and the view direction.
+- The 27.5% line is the "deadzone" [Riot set in patch 3.0](https://playvalorant.com/en-sg/news/game-updates/valorant-patch-notes-3-0/). Weapon speeds come from community tables. No figure was found for the Warden, Headhunter and Tour de Force, so they use the closest gun's speed.
+- Speed while aiming down sights is measured against the normal running speed.
+- A player revived in the same round may stay marked as dead on the map.
+- Replays are read with [vrfkit](https://github.com/yakisoba0728/vrfkit), a community project that Riot has not approved. A new patch can stop it working until it is updated.
+
+**Both games**
+
 - The advice compares you with the other players in the same match, not with professionals.
 
 ## Adding a game
@@ -45,19 +62,23 @@ Shotguns and the Zeus are left out of the accuracy numbers, because speed matter
 1. An entry in `src/games/registry.ts` with its name and accuracy rule.
 2. A loader that turns its files into the `Match` type in `src/core/types.ts`. `src/games/cs2` is the example to follow.
 
-Only the CS2 loader is connected today. Valorant and Apex Legends appear in the game switcher as planned. Apex will also need metrics of its own.
+The CS2 and Valorant loaders are connected. Apex Legends appears in the game switcher as planned, and will also need metrics of its own.
+
+The Valorant reader is written in Rust and compiled to WebAssembly. The compiled file is in the repo, so you only need Rust to change it: edit `readers/valorant`, then run `readers/valorant/build.sh`.
 
 ## Tests
 
 ```sh
 npm test                                   # quick checks
-DEMO=path/to/match.dem npm test            # also checks a real demo
-npm run sample -- path/to/match.dem 5      # rebuilds the sample, with names removed
+DEMO=path/to/match.dem npm test            # also checks a real CS2 demo
+REPLAY=path/to/match.vrf npm test          # also checks a real Valorant replay
+npm run sample -- path/to/match.dem 5      # rebuilds a sample, with names removed
 ```
 
 ## Credits
 
 - Demo reading by [demoparser](https://github.com/LaihoE/demoparser), through the [@counterstrat/demoparser](https://github.com/counterstrat/demoparser) build. Both are MIT licensed. The sample match comes from demoparser's test file, with names and ids removed.
+- Valorant replay reading by [vrfkit](https://github.com/yakisoba0728/vrfkit), Apache 2.0, with a [small change](readers/valorant/vrfkit-browser.patch) so it runs in a browser. Its notices are in [public/valorant-reader-licenses.txt](public/valorant-reader-licenses.txt). The practice recording comes from the test files of [ValorantReplayParser](https://github.com/michel-giehl/ValorantReplayParser), MIT licensed, with account ids removed.
 - The speed graph idea comes from [COPE](https://cope.run/) by HOUNGOUNGAGNE. Strafelab shares no code with it.
 
 Strafelab is not affiliated with Valve, Riot Games or Electronic Arts. [MIT licensed](LICENSE).

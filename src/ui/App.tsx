@@ -77,7 +77,7 @@ export function App() {
         {state.at === 'review' && (
           <>
             <span className="where">
-              {state.match.map}, {state.match.rounds.length} rounds{state.sample ? ', sample match' : ''}
+              {state.match.map}, {state.match.rounds.length} {state.match.rounds.length === 1 ? 'round' : 'rounds'}{state.sample ? ', sample' : ''}
             </span>
             <button onClick={() => setState({ at: 'start' })}>Open another match</button>
           </>
@@ -112,8 +112,8 @@ export function App() {
                 </p>
               )}
               {files.sample && (
-                <button className="plain" onClick={() => open(() => openSample(files.sample!), 'Loading the sample', true)}>
-                  Try a sample match
+                <button className="plain" onClick={() => open(() => openSample(files.sample!.url), 'Loading the sample', true)}>
+                  {files.sample.label}
                 </button>
               )}
               <details>
