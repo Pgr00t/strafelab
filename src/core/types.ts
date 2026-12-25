@@ -83,13 +83,31 @@ export interface GameRules {
   accurateBelow: number
 }
 
+export type Stage = 'events' | 'movement' | 'building'
+
+/** What a game's background reader sends back. */
+export type WorkerReply = { type: 'stage'; stage: Stage } | { type: 'done'; match: Match } | { type: 'error'; message: string }
+
+/** Everything the start screen needs to open this game's files. */
+export interface GameFiles {
+  /** What the player should drop in, for example ".dem". */
+  extension: string
+  prompt: string
+  helpTitle: string
+  help: string
+  /** Address of the built-in sample match, if there is one. */
+  sample: string | null
+  createWorker: () => Worker
+}
+
 export interface GameModule {
   id: string
   name: string
   status: 'ready' | 'planned'
   rules: GameRules
   sideNames: [string, string]
-  /** What the player should drop in, for example ".dem". */
-  extension: string
+  /** Shown instead of the file picker while the game is planned. */
   note: string
+  /** Null until the game's reader is connected. */
+  files: GameFiles | null
 }

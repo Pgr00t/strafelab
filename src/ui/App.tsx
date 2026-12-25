@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Match } from '../core/types'
 import { gameById, games } from '../games/registry'
 import { Review } from './Review'
-import { openDemo, openSample, STAGE_TEXT } from './open'
+import { openMatch, openSample, STAGE_TEXT } from './open'
 
 type State = { at: 'start'; error?: string } | { at: 'loading'; text: string } | { at: 'review'; match: Match; sample: boolean }
 
@@ -11,6 +11,7 @@ export function App() {
   const [state, setState] = useState<State>({ at: 'start' })
   const [over, setOver] = useState(false)
   const game = gameById(gameId)
+  const files = game.status === 'ready' ? game.files : null
   const loading = state.at === 'loading'
 
   const open = useCallback(async (load: () => Promise<Match>, text: string, sample: boolean) => {
@@ -24,14 +25,14 @@ export function App() {
 
   const openFile = useCallback(
     (file: File | undefined) => {
-      if (file) open(() => openDemo(file, (s) => setState({ at: 'loading', text: STAGE_TEXT[s] })), 'Opening the file', false)
+      if (file && files) open(() => openMatch(files, file, (s) => setState({ at: 'loading', text: STAGE_TEXT[s] })), 'Opening the file', false)
     },
-    [open],
+    [open, files],
   )
 
   // Dropping a file anywhere works, on the start screen and during a review.
   useEffect(() => {
-    const ready = game.status === 'ready' && !loading
+    const ready = files !== null && !loading
     const drag = (e: DragEvent) => {
       e.preventDefault()
       setOver(ready && e.type === 'dragover')
@@ -49,7 +50,7 @@ export function App() {
       removeEventListener('dragleave', drag)
       removeEventListener('drop', drop)
     }
-  }, [game, loading, openFile])
+  }, [files, loading, openFile])
 
   return (
     <div className={over ? 'app over' : 'app'}>
@@ -91,7 +92,7 @@ export function App() {
           <p className="lead">
             Strafelab reads a finished match and shows your speed at every bullet, the keys you pressed, and how long you waited after stopping.
           </p>
-          {game.status === 'planned' ? (
+          {!files ? (
             <p className="notice">{game.note}</p>
           ) : loading ? (
             <div className="drop busy" role="status">
@@ -101,24 +102,23 @@ export function App() {
           ) : (
             <>
               <label className="drop">
-                <input type="file" accept={game.extension} onChange={(e) => openFile(e.target.files?.[0])} />
-                <strong>Choose a CS2 demo, or drop one here</strong>
-                <span>A .dem file. It stays on your computer.</span>
+                <input type="file" accept={files.extension} onChange={(e) => openFile(e.target.files?.[0])} />
+                <strong>{files.prompt}</strong>
+                <span>A {files.extension} file. It stays on your computer.</span>
               </label>
               {state.at === 'start' && state.error && (
                 <p className="error" role="alert">
                   {state.error}
                 </p>
               )}
-              <button className="plain" onClick={() => open(openSample, 'Loading the sample', true)}>
-                Try a sample match
-              </button>
+              {files.sample && (
+                <button className="plain" onClick={() => open(() => openSample(files.sample!), 'Loading the sample', true)}>
+                  Try a sample match
+                </button>
+              )}
               <details>
-                <summary>Where do I find my demos?</summary>
-                <p>
-                  In CS2, open Watch, then Your Matches, and download a match. The file is saved in the game's <code>csgo/replays</code> folder. Demos from
-                  FACEIT and other sites are often compressed, so unpack them first.
-                </p>
+                <summary>{files.helpTitle}</summary>
+                <p>{files.help}</p>
               </details>
             </>
           )}

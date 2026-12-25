@@ -1,8 +1,6 @@
 import init, * as wasm from '@counterstrat/demoparser/wasm'
-import { loadDemo, type DemoParser, type Stage } from './load'
-import type { Match } from '../../core/types'
-
-export type WorkerReply = { type: 'stage'; stage: Stage } | { type: 'done'; match: Match } | { type: 'error'; message: string }
+import { loadDemo, type DemoParser } from './load'
+import type { WorkerReply } from '../../core/types'
 
 const reply = (m: WorkerReply, transfer: Transferable[] = []) => self.postMessage(m, { transfer })
 

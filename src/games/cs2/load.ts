@@ -1,4 +1,4 @@
-import { Flag, Key, type Hit, type Kill, type Match, type Player, type Round, type Shot, type Track } from '../../core/types'
+import { Flag, Key, type Hit, type Kill, type Match, type Player, type Round, type Shot, type Stage, type Track } from '../../core/types'
 import { gunName, ignoresSpeed, topSpeed, weaponLabel } from './weapons'
 
 type Row = Record<string, any>
@@ -20,8 +20,6 @@ const TEAM_T = 2
 const TEAM_CT = 3
 /** Faster than any player can run, so a jump this big is a respawn. */
 const TELEPORT_SPEED = 1500
-
-export type Stage = 'events' | 'movement' | 'building'
 
 export function loadDemo(parser: DemoParser, file: Uint8Array, onStage: (s: Stage) => void = () => {}): Match {
   const magic = new TextDecoder().decode(file.subarray(0, 7))
