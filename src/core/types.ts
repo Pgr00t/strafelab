@@ -1,0 +1,95 @@
+/** The match format every game module produces. Nothing here is specific to one game. */
+
+export const Key = { W: 1, A: 2, S: 4, D: 8, Crouch: 16, Walk: 32, Fire: 64 } as const
+export const Flag = { Alive: 1, Air: 2, Crouched: 4, Scoped: 8 } as const
+
+/** One sample per tick. Values are packed into integers so a full match stays small. */
+export interface Track {
+  x: Int16Array
+  y: Int16Array
+  z: Int16Array
+  /** Horizontal speed, tenths of a unit per second. */
+  speed: Uint16Array
+  /** Top speed with the weapon in hand, units per second. */
+  topSpeed: Uint16Array
+  /** View direction, tenths of a degree. */
+  yaw: Int16Array
+  keys: Uint8Array
+  flags: Uint8Array
+}
+
+export interface Player {
+  id: string
+  name: string
+  /** Side the player started on, 0 or 1. */
+  team: 0 | 1
+  track: Track
+}
+
+export interface Round {
+  number: number
+  start: number
+  end: number
+  /** Side of each player in this round: 0 = attackers, 1 = defenders, -1 = absent. */
+  sides: number[]
+}
+
+export interface Shot {
+  tick: number
+  player: number
+  weapon: string
+  /** Speed rules don't describe this weapon well (shotguns, for example). */
+  ignoreSpeed: boolean
+  /** Inaccuracy the game itself recorded, in thousandths. Null when the file lacks it. */
+  recordedInaccuracy: number | null
+  /** 0 on the first bullet of a spray. Null when the file lacks it. */
+  recoil: number | null
+}
+
+export interface Hit {
+  tick: number
+  attacker: number
+  victim: number
+  damage: number
+  head: boolean
+  weapon: string
+  byGun: boolean
+}
+
+export interface Kill {
+  tick: number
+  attacker: number
+  victim: number
+  weapon: string
+  head: boolean
+}
+
+export interface Match {
+  game: string
+  map: string
+  tickRate: number
+  /** Tick of index 0 in every track. */
+  firstTick: number
+  length: number
+  players: Player[]
+  rounds: Round[]
+  shots: Shot[]
+  hits: Hit[]
+  kills: Kill[]
+}
+
+export interface GameRules {
+  /** A shot is accurate when speed is at or below this share of top speed. */
+  accurateBelow: number
+}
+
+export interface GameModule {
+  id: string
+  name: string
+  status: 'ready' | 'planned'
+  rules: GameRules
+  sideNames: [string, string]
+  /** What the player should drop in, for example ".dem". */
+  extension: string
+  note: string
+}
