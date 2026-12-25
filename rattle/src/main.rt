@@ -1,0 +1,213 @@
+//! Judges a player's shots by speed and movement keys, like `judgeShots` in `src/core/analysis.ts`.
+//!
+//! The input is little-endian: the number of ticks and of shots (`u32` each), then 6 bytes per tick
+//! (speed in tenths of a unit per second and top speed as `u16`, then keys and flags as `u8`),
+//! then the tick of each shot (`u32`), counted from the first tick and in order.
+//!
+//! The output has a line per shot: `accurate`, `moving` or `air`, whether it is a first shot, the ticks from
+//! becoming accurate to firing, and whether the stop used the opposite key. `-` means nothing to judge.
+
+use std::io::{self, Errno};
+
+const INPUT: u32 = 0;
+const OUTPUT: u32 = 1;
+
+const MAX_INPUT: usize = 2_000_000;
+const HEADER: usize = 8;
+const TICK_SIZE: usize = 6;
+const SHOT_SIZE: usize = 4;
+
+/// CS2 records 64 ticks a second, so this is one second.
+const LOOK_BACK: usize = 64;
+/// 0.4 seconds is 25.6 ticks.
+const FIRST_SHOT_GAP: usize = 26;
+/// 0.15 seconds, to the nearest tick.
+const REACH: usize = 10;
+
+const KEY_W: u8 = 1;
+const KEY_A: u8 = 2;
+const KEY_S: u8 = 4;
+const KEY_D: u8 = 8;
+const IN_AIR: u8 = 2;
+
+/// Fills the buffer from the input, and returns how many bytes that was.
+fn read_all(buffer: &mut [u8]) -> Result<usize, Errno> {
+    let mut filled: usize = 0;
+    while filled < buffer.len() {
+        let count = io::read(INPUT, buffer.split_at_mut(filled).1)?;
+        if count == 0 {
+            return Ok(filled);
+        }
+        filled += count;
+    }
+    Ok(filled)
+}
+
+fn write_all(mut bytes: &[u8]) -> Result<(), Errno> {
+    while bytes.len() > 0 {
+        let written = io::write(OUTPUT, bytes)?;
+        bytes = bytes.split_at(written).1;
+    }
+    Ok(())
+}
+
+fn u16_at(data: &[u8], at: usize) -> u32 {
+    data[at] as u32 | ((data[at + 1] as u32) << 8)
+}
+
+fn u32_at(data: &[u8], at: usize) -> usize {
+    (u16_at(data, at) | (u16_at(data, at + 2) << 16)) as usize
+}
+
+fn keys_at(data: &[u8], tick: usize) -> u8 {
+    data[HEADER + tick * TICK_SIZE + 4]
+}
+
+fn is_in_air(data: &[u8], tick: usize) -> bool {
+    data[HEADER + tick * TICK_SIZE + 5] & IN_AIR != 0
+}
+
+/// Whether the player is at no more than 34% of the weapon's top speed.
+fn is_slow(data: &[u8], tick: usize) -> bool {
+    let at = HEADER + tick * TICK_SIZE;
+    let speed = u16_at(data, at);
+    let top_speed = u16_at(data, at + 2);
+    top_speed == 0 || speed * 10 <= top_speed * 34
+}
+
+/// Whether `held` was released and `opposite` pressed within `REACH` ticks.
+fn swapped(data: &[u8], from: usize, to: usize, held: u8, opposite: u8) -> bool {
+    let mut was_held = false;
+    let mut last_held: usize = 0;
+    let mut tick = from;
+    while tick <= to {
+        let keys = keys_at(data, tick);
+        let has_held = keys & held != 0;
+        let has_opposite = keys & opposite != 0;
+        if has_held && !has_opposite {
+            was_held = true;
+            last_held = tick;
+        } else if has_opposite && !has_held && was_held && tick - last_held <= REACH {
+            return true;
+        }
+        tick += 1;
+    }
+    false
+}
+
+fn used_opposite_key(data: &[u8], from: usize, to: usize) -> bool {
+    swapped(data, from, to, KEY_W, KEY_S)
+        || swapped(data, from, to, KEY_S, KEY_W)
+        || swapped(data, from, to, KEY_A, KEY_D)
+        || swapped(data, from, to, KEY_D, KEY_A)
+}
+
+/// The last tick in the second before the shot at which the player was too fast to be accurate.
+fn last_fast_tick(data: &[u8], shot: usize) -> Option<usize> {
+    let mut back: usize = 1;
+    while back <= LOOK_BACK && back <= shot {
+        if !is_slow(data, shot - back) {
+            return Some(shot - back);
+        }
+        back += 1;
+    }
+    None
+}
+
+/// Writes a number of at most two digits, and returns where it ends.
+fn put_number(line: &mut [u8], mut at: usize, number: usize) -> usize {
+    if number >= 10 {
+        line[at] = b'0' + (number / 10) as u8;
+        at += 1;
+    }
+    line[at] = b'0' + (number % 10) as u8;
+    at + 1
+}
+
+fn put_text(line: &mut [u8], at: usize, text: &[u8]) -> usize {
+    let mut index: usize = 0;
+    while index < text.len() {
+        line[at + index] = text[index];
+        index += 1;
+    }
+    at + index
+}
+
+fn report(data: &[u8], shot: usize, is_first: bool) -> Result<(), Errno> {
+    let mut line = [0u8; 32];
+    let in_air = is_in_air(data, shot);
+    let is_accurate = !in_air && is_slow(data, shot);
+    let mut at = if in_air {
+        put_text(&mut line, 0, b"air")
+    } else if is_accurate {
+        put_text(&mut line, 0, b"accurate")
+    } else {
+        put_text(&mut line, 0, b"moving")
+    };
+    at = if is_first { put_text(&mut line, at, b" first ") } else { put_text(&mut line, at, b" later ") };
+
+    let stop = if is_first && is_accurate { last_fast_tick(data, shot) } else { None };
+    at = match stop {
+        Some(fast) => {
+            if is_in_air(data, fast) {
+                put_text(&mut line, at, b"- -\n")
+            } else {
+                let from = if fast > REACH { fast - REACH } else { 0 };
+                // Look only at the slowdown itself, so later strafing doesn't count.
+                let to = if fast + 2 < shot { fast + 2 } else { shot };
+                at = put_number(&mut line, at, shot - fast - 1);
+                if used_opposite_key(data, from, to) {
+                    put_text(&mut line, at, b" yes\n")
+                } else {
+                    put_text(&mut line, at, b" no\n")
+                }
+            }
+        }
+        None => put_text(&mut line, at, b"- -\n"),
+    };
+    write_all(line.split_at(at).0)
+}
+
+/// Whether the input's size is what its header says.
+fn is_complete(data: &[u8], size: usize) -> bool {
+    if size < HEADER {
+        return false;
+    }
+    let ticks = u32_at(data, 0);
+    let shots = u32_at(data, 4);
+    ticks <= MAX_INPUT && shots <= MAX_INPUT && size == HEADER + ticks * TICK_SIZE + shots * SHOT_SIZE
+}
+
+/// Returns 1 if the input is wrong or too long, and 2 if the output can't be written.
+fn main() -> u8 {
+    // One byte more than allowed, to notice input that is too long.
+    let mut data = [0u8; MAX_INPUT + 1];
+    let size = match read_all(&mut data) {
+        Ok(size) => size,
+        Err(_) => return 1,
+    };
+    if size > MAX_INPUT || !is_complete(&data, size) {
+        return 1;
+    }
+    let ticks = u32_at(&data, 0);
+    let shots = u32_at(&data, 4);
+    let first_shot = HEADER + ticks * TICK_SIZE;
+    let mut previous: Option<usize> = None;
+    let mut index: usize = 0;
+    while index < shots {
+        let shot = u32_at(&data, first_shot + index * SHOT_SIZE);
+        if shot >= ticks {
+            return 1;
+        }
+        let is_first = match previous {
+            Some(before) => shot >= before + FIRST_SHOT_GAP,
+            None => true,
+        };
+        if let Err(_) = report(&data, shot, is_first) {
+            return 2;
+        }
+        previous = Some(shot);
+        index += 1;
+    }
+    0
+}
