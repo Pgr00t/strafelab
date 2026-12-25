@@ -7,7 +7,7 @@ export const games: GameModule[] = [
     name: 'Counter-Strike 2',
     status: 'ready',
     // Above 34% of the weapon's top speed, movement starts to add inaccuracy.
-    rules: { accurateBelow: 0.34 },
+    rules: { accurateBelow: 0.34, oppositeKeyMatters: true },
     sideNames: ['T', 'CT'],
     mapSpan: 1700,
     note: '',
@@ -25,7 +25,8 @@ export const games: GameModule[] = [
     name: 'Valorant',
     status: 'ready',
     // Riot set this "deadzone" to 27.5% of the weapon's running speed in patch 3.0.
-    rules: { accurateBelow: 0.275 },
+    // Letting go stops a runner in about 95 ms, and the opposite key saves only about 10 ms of that.
+    rules: { accurateBelow: 0.275, oppositeKeyMatters: false },
     sideNames: ['Attack', 'Defense'],
     mapSpan: 3200,
     note: '',
@@ -42,7 +43,7 @@ export const games: GameModule[] = [
     id: 'apex',
     name: 'Apex Legends',
     status: 'planned',
-    rules: { accurateBelow: 1 },
+    rules: { accurateBelow: 1, oppositeKeyMatters: false },
     sideNames: ['Squad', 'Enemies'],
     mapSpan: 1700,
     note: 'Planned. Apex has no replay file for normal matches, so it needs its own data source and metrics.',

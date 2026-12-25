@@ -3,7 +3,7 @@ import { analyse, advise, judgeShots, median, usedOppositeKey, type PlayerStats 
 import { packMatch, unpackMatch } from '../src/core/pack'
 import { Flag, Key, type Match, type Shot, type Track } from '../src/core/types'
 
-const RULES = { accurateBelow: 0.34 }
+const RULES = { accurateBelow: 0.34, oppositeKeyMatters: true }
 
 /** Builds a track from [ticks, speed, keys] steps with a 200 u/s weapon. */
 function track(steps: [number, number, number][], air = false): Track {
@@ -63,6 +63,38 @@ describe('counter-strafing', () => {
   })
 })
 
+describe('quick stops', () => {
+  // Strafe, a 10-tick stop, strafe, a 6-tick stop, strafe.
+  const rhythm = () => track([[40, 150, Key.A], [10, 20, Key.D], [30, 150, Key.D], [6, 20, Key.A], [60, 150, Key.A]])
+  it('measures each stop between strafes and whether it had a shot', () => {
+    const m = match([rhythm()], [shot(44), shot(47)])
+    expect(analyse(m, RULES).fights[0][0].quickStops).toEqual([
+      { start: 40, end: 49, slowMs: 156.25, shots: 2, shotToMoveMs: 46.875 },
+      { start: 80, end: 85, slowMs: 93.75, shots: 0, shotToMoveMs: null },
+    ])
+    const [s] = analyse(m, RULES).stats
+    expect([s.quickStops, s.quickStopsUsed, s.quickStopMs]).toEqual([2, 0.5, 156.25])
+  })
+  it('leaves out standing still, landings and stops that end in death', () => {
+    const stops = (t: Track, at: number[]) => analyse(match([t], at.map((n) => shot(n))), RULES).fights[0][0].quickStops
+    expect(stops(track([[40, 150, Key.A], [80, 0, 0], [60, 150, Key.A]]), [60, 70])).toEqual([])
+    const landing = rhythm()
+    for (let i = 20; i < 40; i++) landing.flags[i] |= Flag.Air
+    expect(stops(landing, [44, 47]).map((q) => q.start)).toEqual([80])
+    const dying = rhythm()
+    for (let i = 50; i < 146; i++) dying.flags[i] = 0
+    expect(stops(dying, [44, 47]).map((q) => q.start)).not.toContain(40)
+  })
+  it('does not split a stop over a one-tick wobble', () => {
+    const t = track([[40, 150, Key.A], [5, 20, 0], [1, 80, 0], [5, 20, 0], [60, 150, Key.A]])
+    expect(analyse(match([t], [shot(42), shot(48)]), RULES).fights[0][0].quickStops.map((q) => [q.start, q.end])).toEqual([[40, 50]])
+  })
+  it('says how far off a rushed or late shot was', () => {
+    const off = judgeShots(match([rhythm()], [shot(38), shot(51), shot(65)]), RULES).map((s) => s.offByMs)
+    expect(off).toEqual([-31.25, 31.25, null])
+  })
+})
+
 describe('fights and advice', () => {
   it('splits fights by quiet time and keeps outcomes', () => {
     const m = match([track([[600, 0, 0]]), track([[600, 0, 0]])], [shot(10), shot(20), shot(400), shot(410)])
@@ -76,12 +108,15 @@ describe('fights and advice', () => {
   it('refuses to judge a tiny sample and flags the biggest gap otherwise', () => {
     const base: PlayerStats = {
       player: 0, kills: 0, deaths: 0, damagePerRound: 0, shots: 50, hitRate: 0.2, headshotKills: 0.5, accurateShots: 0.8, firstShots: 20,
-      accurateFirstShots: 0.8, stopToShotMs: 120, stops: 12, counterStrafeRate: 0.7, keysPerMinute: 150,
+      accurateFirstShots: 0.8, stopToShotMs: 120, stops: 12, counterStrafeRate: 0.7, keysPerMinute: 150, quickStops: 0, quickStopsUsed: null, quickStopMs: null,
     }
     const stats = [{ ...base, firstShots: 3 }, { ...base, player: 1, accurateFirstShots: 0.4 }, { ...base, player: 2 }, { ...base, player: 3 }]
-    expect(advise(stats, 0).title).toMatch(/Too few/)
-    expect(advise(stats, 1).title).toMatch(/Stop before/)
-    expect(advise(stats, 2).title).toMatch(/not the weak spot/)
+    expect(advise(stats, 0, RULES).title).toMatch(/Too few/)
+    expect(advise(stats, 1, RULES).title).toMatch(/Stop before/)
+    expect(advise(stats, 2, RULES).title).toMatch(/not the weak spot/)
+    const lazy = [{ ...base, counterStrafeRate: 0.2 }, { ...base, player: 1 }, { ...base, player: 2 }]
+    expect(advise(lazy, 0, RULES).title).toMatch(/opposite key/)
+    expect(advise(lazy, 0, { ...RULES, oppositeKeyMatters: false }).title).toMatch(/not the weak spot/)
   })
   it('takes a proper median', () => {
     expect(median([3, 1, 2])).toBe(2)

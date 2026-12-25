@@ -81,6 +81,8 @@ export interface Match {
 export interface GameRules {
   /** A shot is accurate when speed is at or below this share of top speed. */
   accurateBelow: number
+  /** Whether tapping the opposite key stops a player much faster than letting go. */
+  oppositeKeyMatters: boolean
 }
 
 export type Stage = 'events' | 'movement' | 'building'

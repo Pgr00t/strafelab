@@ -76,6 +76,7 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek }
   }, null)
   const keys = LANES.filter(([, bit]) => track.keys[i] & bit).map(([n]) => n)
   const lineY = y(rules.accurateBelow)
+  const stop = fight.quickStops.find((q) => shown >= q.start && shown <= q.end)
 
   return (
     <figure className="timeline">
@@ -85,6 +86,8 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek }
           <li><Mark verdict="accurate" /> Accurate shot</li>
           <li><Mark verdict="moving" /> Fired too fast</li>
           <li><Mark verdict="air" /> Fired in the air</li>
+          <li><i className="stop-key used" /> Quick stop with a shot</li>
+          <li><i className="stop-key" /> Quick stop, no shot</li>
         </ul>
       </figcaption>
       <p className="readout" aria-live="off">
@@ -95,7 +98,13 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek }
           <span>
             {shot.weapon}: {shot.ignoreSpeed ? 'speed matters little' : `${VERDICT[shot.verdict].toLowerCase()} at ${Math.round(shot.ratio * 100)}%`}
             {shot.hit ? ', hit' : ''}
+            {shot.offByMs !== null && !shot.ignoreSpeed ? `, ${Math.round(Math.abs(shot.offByMs))} ms too ${shot.offByMs < 0 ? 'early' : 'late'}` : ''}
             {shot.stopToShotMs !== null ? `, ${Math.round(shot.stopToShotMs)} ms after slowing down` : ''}
+          </span>
+        )}
+        {stop && (
+          <span>
+            Quick stop: slow for {Math.round(stop.slowMs)} ms, {stop.shotToMoveMs === null ? 'no shot' : `moving again ${Math.round(stop.shotToMoveMs)} ms after the last shot`}
           </span>
         )}
       </p>
@@ -113,6 +122,15 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek }
           onPointerDown={(e) => onSeek(tickAt(e.clientX))}
         >
           <rect x={LEFT} y={lineY} width={inner} height={TOP + PLOT - lineY} className="zone" />
+          {fight.quickStops.map((q) => {
+            const w = x(q.end + 1) - x(q.start)
+            return (
+              <g key={q.start}>
+                <rect x={x(q.start)} y={lineY} width={w} height={TOP + PLOT - lineY} className={q.shots ? 'stop used' : 'stop'} />
+                {w >= 19 && <text x={x(q.start) + w / 2} y={lineY - 5} textAnchor="middle">{Math.round(q.slowMs)}</text>}
+              </g>
+            )
+          })}
           {[0, 0.5, 1].map((r) => (
             <g key={r}>
               <line x1={LEFT} x2={LEFT + inner} y1={y(r)} y2={y(r)} className="grid" />

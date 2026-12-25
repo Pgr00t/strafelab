@@ -52,7 +52,7 @@ describe('Valorant replays', () => {
     expect(match.rounds).toEqual([{ number: 1, start: 200, end: 600, sides: [0, 1] }])
     expect(match.kills).toEqual([{ tick: 402, attacker: 0, victim: 1, weapon: 'Vandal', head: true }])
 
-    const { shots } = analyse(match, { accurateBelow: 0.275 })
+    const { shots } = analyse(match, { accurateBelow: 0.275, oppositeKeyMatters: false })
     // The one fired in the buy phase is left out.
     expect(shots.map((s) => [s.verdict, s.hit])).toEqual([['moving', false], ['accurate', true]])
     expect(shots[0].ratio).toBeCloseTo(500 / 540)

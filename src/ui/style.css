@@ -102,6 +102,10 @@ figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px;
 .timeline .strong { fill: var(--ink); font-weight: 600; }
 .grid { stroke: var(--rule); }
 .zone { fill: var(--zone); }
+.stop { fill: none; stroke: var(--axis); }
+.stop.used { fill: color-mix(in srgb, var(--accurate) 28%, transparent); stroke: none; }
+.legend .stop-key { border: 1px solid var(--axis); }
+.legend .stop-key.used { background: color-mix(in srgb, var(--accurate) 28%, transparent); border-color: transparent; }
 .limit { stroke: var(--accurate); stroke-dasharray: 5 4; }
 .speed { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
 .key { fill: var(--quiet); }

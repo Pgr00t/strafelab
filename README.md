@@ -29,6 +29,9 @@ Open the address it prints, pick your game, then drop in a match file or try the
 | Opening bullet | First bullet after at least 0.4 seconds without firing |
 | Stop to shot | Time from dropping below the accuracy line to firing |
 | Counter-strafed | The opposite movement key was pressed to stop |
+| Quick stop | A slowdown under the accuracy line for up to one second, with movement before and after it. The graph shades each one and shows its length in milliseconds |
+| Quick stops with a shot | Share of quick stops around a fight's shots that had a bullet in them |
+| Slow per quick stop | Median time under the line, for quick stops with a shot |
 | Key presses in fights | Movement and crouch presses per minute, from one second before the first shot to the last |
 
 Shotguns and the Zeus are left out of the accuracy numbers, because speed matters little for them.
@@ -47,6 +50,8 @@ Shotguns and the Zeus are left out of the accuracy numbers, because speed matter
 - Replays store 128 samples per second. In those recordings, all 15 shots taken during rounds started within 1 cm of where the shooter was recorded standing, but only one of them was fired while moving.
 - Replays store the direction a player asked to move in, not the keys. W, A, S and D are worked out from that and the view direction.
 - The 27.5% line is the "deadzone" [Riot set in patch 3.0](https://playvalorant.com/en-sg/news/game-updates/valorant-patch-notes-3-0/). Weapon speeds come from community tables. No figure was found for the Warden, Headhunter and Tour de Force, so they use the closest gun's speed.
+- Counter-strafing is not scored. In the recordings, letting go of the key brought a running player under the line in about 95 ms (CS2: about 200 ms). The few opposite-key stops were only about 10 ms faster.
+- No recording contains a quick stop, so that part has only been checked on CS2 and made-up movement.
 - Speed while aiming down sights is measured against the normal running speed.
 - A player revived in the same round may stay marked as dead on the map.
 - Replays are read with [vrfkit](https://github.com/yakisoba0728/vrfkit), a community project that Riot has not approved. A new patch can stop it working until it is updated.

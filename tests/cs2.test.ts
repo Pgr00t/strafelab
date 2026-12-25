@@ -35,7 +35,7 @@ describe.skipIf(!demo || !existsSync(demo))('a real demo (set DEMO=path)', () =>
   it('agrees with the inaccuracy the game recorded', async () => {
     const wasm = await import('@counterstrat/demoparser/wasm')
     const match: Match = loadDemo(wasm as unknown as DemoParser, readFileSync(demo!))
-    const { shots, stats } = analyse(match, { accurateBelow: 0.34 })
+    const { shots, stats } = analyse(match, { accurateBelow: 0.34, oppositeKeyMatters: true })
 
     // First bullets fired standing up on the ground: extra inaccuracy mostly comes from movement.
     // Snipers are left out because being unscoped costs them far more than moving does.

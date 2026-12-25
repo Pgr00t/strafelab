@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { advise, analyse, type Fight, type PlayerStats } from '../core/analysis'
-import { Flag, type GameModule, type Match } from '../core/types'
+import { Flag, type GameModule, type GameRules, type Match } from '../core/types'
 import { MapView } from './MapView'
 import { Timeline } from './Timeline'
 
@@ -78,7 +78,7 @@ export function Review({ match, game }: { match: Match; game: GameModule }) {
     setPicked(opener(p))
   }
   const me = analysis.stats[player]
-  const advice = advise(analysis.stats, player)
+  const advice = advise(analysis.stats, player, game.rules)
   const name = (p: number) => match.players[p]?.name ?? 'the map'
 
   return (
@@ -101,8 +101,9 @@ export function Review({ match, game }: { match: Match; game: GameModule }) {
         <dl>
           <Stat label="Opening bullets accurate" value={PCT(me.accurateFirstShots)} sub={`${me.firstShots} fired`} />
           <Stat label="Stop to shot" value={MS(me.stopToShotMs)} sub={`median of ${me.stops} stops`} />
-          <Stat label="Counter-strafed stops" value={PCT(me.counterStrafeRate)} sub={`of ${me.stops} stops`} />
-          <Stat label="Key presses in fights" value={NUM(me.keysPerMinute)} sub="per minute" />
+          {game.rules.oppositeKeyMatters && <Stat label="Counter-strafed stops" value={PCT(me.counterStrafeRate)} sub={`of ${me.stops} stops`} />}
+          <Stat label="Quick stops with a shot" value={PCT(me.quickStopsUsed)} sub={`of ${me.quickStops} between strafes`} />
+          {!game.rules.oppositeKeyMatters && <Stat label="Slow per quick stop" value={MS(me.quickStopMs)} sub="median, with a shot" />}
         </dl>
       </section>
 
@@ -144,7 +145,7 @@ export function Review({ match, game }: { match: Match; game: GameModule }) {
         <p className="notice">{name(player)} took part in no gunfights in this match.</p>
       )}
 
-      <Compare match={match} stats={analysis.stats} player={player} onPick={choose} />
+      <Compare match={match} rules={game.rules} stats={analysis.stats} player={player} onPick={choose} />
     </main>
   )
 }
@@ -173,7 +174,7 @@ function shotCount(f: Fight) {
   return `${judged.filter((s) => s.verdict === 'accurate').length} of ${judged.length} ${judged.length === 1 ? 'bullet' : 'bullets'} accurate`
 }
 
-function Compare({ match, stats, player, onPick }: { match: Match; stats: PlayerStats[]; player: number; onPick: (p: number) => void }) {
+function Compare({ match, rules, stats, player, onPick }: { match: Match; rules: GameRules; stats: PlayerStats[]; player: number; onPick: (p: number) => void }) {
   const rows = [...stats].sort((a, b) => match.players[a.player].team - match.players[b.player].team || b.kills - a.kills)
   return (
     <section className="compare">
@@ -189,7 +190,9 @@ function Compare({ match, stats, player, onPick }: { match: Match; stats: Player
               <th>Bullets that hit</th>
               <th>Opening bullets accurate</th>
               <th>Stop to shot</th>
-              <th>Counter-strafed</th>
+              {rules.oppositeKeyMatters && <th>Counter-strafed</th>}
+              <th>Quick stops with a shot</th>
+              <th>Slow per quick stop</th>
               <th>Keys per minute</th>
             </tr>
           </thead>
@@ -205,7 +208,9 @@ function Compare({ match, stats, player, onPick }: { match: Match; stats: Player
                 <td>{PCT(s.hitRate)}</td>
                 <td>{PCT(s.accurateFirstShots)}</td>
                 <td>{MS(s.stopToShotMs)}</td>
-                <td>{PCT(s.counterStrafeRate)}</td>
+                {rules.oppositeKeyMatters && <td>{PCT(s.counterStrafeRate)}</td>}
+                <td>{PCT(s.quickStopsUsed)}</td>
+                <td>{MS(s.quickStopMs)}</td>
                 <td>{NUM(s.keysPerMinute)}</td>
               </tr>
             ))}
