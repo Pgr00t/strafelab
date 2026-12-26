@@ -112,6 +112,7 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek, 
             {shot.weapon}: {shot.ignoreSpeed ? 'speed matters little' : `${VERDICT[shot.verdict].toLowerCase()} at ${Math.round(shot.ratio * 100)}%`}
             {shot.hit ? ', hit' : ''}
             {shot.offByMs !== null && !shot.ignoreSpeed ? `, ${Math.round(Math.abs(shot.offByMs))} ms too ${shot.offByMs < 0 ? 'early' : 'late'}` : ''}
+            {match.shots[shot.index]?.offAim !== undefined ? `, bullet went ${match.shots[shot.index].offAim!.toFixed(1)}° off aim` : ''}
             {shot.stopToShotMs !== null ? `, ${Math.round(shot.stopToShotMs)} ms after slowing down` : ''}
           </span>
         )}
@@ -135,7 +136,7 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek, 
           onPointerDown={(e) => onSeek(tickAt(e.clientX))}
         >
           <rect x={LEFT} y={lineY} width={inner} height={TOP + PLOT - lineY} className="zone" />
-          {fight.quickStops.map((q) => {
+          {fight.quickStops.filter((q) => q.end >= from && q.start <= to).map((q) => {
             const a = x(Math.max(from, q.start))
             const w = x(Math.min(to, q.end + 1)) - a
             return (

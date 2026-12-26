@@ -48,6 +48,8 @@ export interface Shot {
   recoil: number | null
   /** Direction the gun pointed, recoil included, in degrees: up and down, then around. */
   aim?: [pitch: number, yaw: number]
+  /** Degrees between where the player aimed and where the bullet went, for games that record it. */
+  offAim?: number
 }
 
 export interface Hit {

@@ -1,6 +1,6 @@
 //! Collects rows while the replay streams past, then joins them once every object is known.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::Serialize;
 use vrfkit::gameplay::{
@@ -31,6 +31,22 @@ pub struct Report {
     shots: Vec<Shot>,
     damage: Vec<Damage>,
     deaths: Vec<Death>,
+    revives: Vec<Revive>,
+    /// The game's own scoreboard at the end of the file.
+    scores: Vec<Score>,
+}
+
+#[derive(Serialize)]
+struct Revive {
+    tick: u32,
+    player: u32,
+}
+
+#[derive(Serialize)]
+struct Score {
+    player: u32,
+    kills: i64,
+    deaths: i64,
 }
 
 #[derive(Serialize)]
@@ -76,6 +92,9 @@ struct Shot {
     body: u32,
     class: String,
     origin: Option<[f32; 3]>,
+    /// Angle between where the player aimed and where the first projectile went, in degrees.
+    #[serde(rename = "offAim")]
+    off_aim: Option<f32>,
 }
 
 #[derive(Serialize)]
@@ -90,6 +109,8 @@ struct Damage {
     region: i64,
     killed: bool,
     class: String,
+    /// What dealt the damage when no weapon is named, such as a grenade or the spike.
+    causer: String,
 }
 
 #[derive(Serialize)]
@@ -132,6 +153,8 @@ pub struct Collector {
     held: Vec<(u32, u32, u32)>,
     calls: Vec<Call>,
     deaths: Vec<Death>,
+    revives: Vec<Revive>,
+    scores: BTreeMap<u32, (i64, i64)>,
 }
 
 fn tick(time_ms: u32) -> u32 {
@@ -244,6 +267,17 @@ impl Collector {
                     self.teams.insert(field.actor_net_guid, team);
                 }
             }
+            ("/Game/GameModes/Bomb/BombGameState.BombGameState_C_ClassNetCache", Some("MulticastReceivePlayerResurrectEvent.ResurrectedPlayer")) => {
+                if let Some(player) = field.value_i64() {
+                    self.revives.push(Revive { tick: now, player: player as u32 });
+                }
+            }
+            (_, Some(name @ ("AggregateKills" | "AggregateDeaths"))) => {
+                if let Some(value) = field.value_i64() {
+                    let score = self.scores.entry(field.actor_net_guid).or_default();
+                    *(if name == "AggregateKills" { &mut score.0 } else { &mut score.1 }) = value;
+                }
+            }
             _ => {}
         }
     }
@@ -309,6 +343,7 @@ impl Collector {
                     region: call.values.get("RegionalDamage").and_then(as_i64).unwrap_or(0),
                     killed: matches!(call.values.get("bDamageKilledTarget"), Some(FieldValue::Bool(true))),
                     class: class(call.id("EquippableUsed")),
+                    causer: class(call.id("DamageCauser")),
                 });
                 continue;
             }
@@ -317,7 +352,7 @@ impl Collector {
             let Some(&body) = objects.iter().find(|id| is_body.contains(id)) else { continue };
             let gun = objects.iter().filter_map(|id| outer.get(id)).map(|id| class(*id)).find(|c| c.contains("/Gun"));
             let Some(gun) = gun else { continue };
-            shots.push(Shot { tick: call.tick, body, class: gun, origin: call.origin() });
+            shots.push(Shot { tick: call.tick, body, class: gun, origin: call.origin(), off_aim: call.off_aim() });
         }
 
         let held = self
@@ -342,6 +377,8 @@ impl Collector {
             shots,
             damage,
             deaths: self.deaths,
+            revives: self.revives,
+            scores: self.scores.into_iter().map(|(player, (kills, deaths))| Score { player, kills, deaths }).collect(),
         };
         (report, columns(&self.samples))
     }
@@ -367,9 +404,32 @@ impl Call {
 
     /// The muzzle position, sent under the unnamed field 248 as "(x,y,z)".
     fn origin(&self) -> Option<[f32; 3]> {
-        let Some(FieldValue::Str(text)) = self.values.get("248") else { return None };
-        let parts: Vec<f32> =
-            text.trim_matches(['(', ')']).split(',').filter_map(|p| p.trim().parse().ok()).collect();
+        self.triple("248", "(")
+    }
+
+    /// The aim is sent under the unnamed field 249 as "rot(pitch,yaw,roll)", and every projectile's
+    /// direction as a vector.
+    fn off_aim(&self) -> Option<f32> {
+        let [pitch, yaw, _] = self.triple("249", "rot(")?.map(f32::to_radians);
+        let aim = [pitch.cos() * yaw.cos(), pitch.cos() * yaw.sin(), pitch.sin()];
+        let Some(FieldValue::Str(text)) = self.values.get("VectorValues") else { return None };
+        let list: Vec<serde_json::Value> = serde_json::from_str(text).ok()?;
+        let first = list.first()?.get("value")?;
+        let axis = |name: &str| Some(first.get(name)?.as_f64()? as f32);
+        let shot = [axis("x")?, axis("y")?, axis("z")?];
+        // The distance between two unit vectors keeps small angles exact, unlike their dot product.
+        let gap = aim.iter().zip(shot).map(|(a, b)| (a - b).powi(2)).sum::<f32>().sqrt();
+        Some((2.0 * (gap / 2.0).min(1.0).asin()).to_degrees())
+    }
+
+    fn triple(&self, name: &str, open: &str) -> Option<[f32; 3]> {
+        let Some(FieldValue::Str(text)) = self.values.get(name) else { return None };
+        let parts: Vec<f32> = text
+            .strip_prefix(open)?
+            .trim_end_matches(')')
+            .split(',')
+            .filter_map(|p| p.trim().parse().ok())
+            .collect();
         parts.try_into().ok()
     }
 }

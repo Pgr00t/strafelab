@@ -41,11 +41,11 @@ export const topSpeed = (classPath: string) => gun(classPath)?.speed ?? DEFAULT_
 export const gunName = (classPath: string): string | null => gun(classPath)?.name ?? null
 export const ignoresSpeed = (classPath: string) => gun(classPath)?.ignoresSpeed ?? false
 
-export function weaponLabel(classPath: string): string {
-  if (!classPath) return 'unknown'
-  if (classPath.includes('/Melee/')) return 'knife'
-  if (classPath.includes('/Bomb/')) return 'spike'
-  return gunName(classPath) ?? 'ability'
+/** Names what did the damage. Spike blasts and falls name no weapon, only the victim's own body. */
+export function damageLabel(d: { class: string; causer: string }): string {
+  if (d.class.includes('/Melee/')) return 'knife'
+  if (!d.class && (!d.causer || /_PC_C$/.test(d.causer))) return 'spike or fall'
+  return gunName(d.class) ?? 'ability'
 }
 
 const AGENTS: Record<string, string> = {

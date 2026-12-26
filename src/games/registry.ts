@@ -33,7 +33,7 @@ export const games: GameModule[] = [
     name: 'Valorant',
     status: 'ready',
     // Riot set this "deadzone" to 27.5% of the weapon's running speed in patch 3.0.
-    // Letting go stops a runner in about 95 ms, and the opposite key saves only about 10 ms of that.
+    // Letting go stops a runner in about 102 ms, and the opposite key saves only about 8 ms of that.
     rules: { accurateBelow: 0.275, oppositeKeyMatters: false },
     // Fitted to five clean stops and five clean starts in the sample recording.
     drill: {

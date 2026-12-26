@@ -100,14 +100,15 @@ Shotguns and the Zeus are left out of the accuracy numbers, because speed matter
 
 **Valorant**
 
-- This is an early version. It has only been tried on seven short practice recordings with one player each, from patches 12.08 to 13.01. Kills, enemy damage and full ten-player matches have not been checked against a real file yet.
-- Replays store 128 samples per second. In those recordings, all 15 shots taken during rounds started within 1 cm of where the shooter was recorded standing, but only one of them was fired while moving.
+- Checked on nine full matches from patch 13.11, with 13 to 28 rounds each. Kills and deaths matched the game's own scoreboard in 178 of 180 numbers. Damage has not been compared with the scoreboard.
+- Replays store 128 samples per second. In those matches, shots started a typical 0.4 cm from where the shooter was recorded standing.
+- Replays also store where each bullet went. For opening bullets from the Vandal, Phantom, Ghost and Sheriff, 3,910 of 4,056 agreed with Strafelab's verdict: accurate shots landed within 0.4° of the aim, and shots over the line did not.
 - Replays store the direction a player asked to move in, not the keys. W, A, S and D are worked out from that and the view direction.
 - The 27.5% line is the "deadzone" [Riot set in patch 3.0](https://playvalorant.com/en-sg/news/game-updates/valorant-patch-notes-3-0/). Weapon speeds come from community tables. No figure was found for the Warden, Headhunter and Tour de Force, so they use the closest gun's speed.
-- Counter-strafing is not scored. In the recordings, letting go of the key brought a running player under the line in about 95 ms (CS2: about 200 ms). The few opposite-key stops were only about 10 ms faster.
-- No recording contains a quick stop, so that part has only been checked on CS2 and made-up movement.
+- Counter-strafing is not scored. In those matches, letting go of the key brought a running player under the line in about 102 ms (CS2: about 200 ms), and tapping the opposite key in about 94 ms.
 - Speed while aiming down sights is measured against the normal running speed.
-- A player revived in the same round may stay marked as dead on the map.
+- A duel in Iso's ultimate takes place off the map, so those players are shown where they were taken from.
+- Neon's ultimate is left out of the shot numbers, because it stays accurate while running.
 - Replays are read with [vrfkit](https://github.com/yakisoba0728/vrfkit), a community project that Riot has not approved. A new patch can stop it working until it is updated.
 
 **Both games**

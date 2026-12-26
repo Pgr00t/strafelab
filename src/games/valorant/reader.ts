@@ -9,10 +9,13 @@ export interface Replay {
   phases: { tick: number; phase: number }[]
   results: { tick: number; round: number; winner: string | null; winnerRole: string | null }[]
   held: { tick: number; body: number; class: string }[]
-  shots: { tick: number; body: number; class: string; origin: [number, number, number] | null }[]
+  shots: { tick: number; body: number; class: string; origin: [number, number, number] | null; offAim: number | null }[]
   /** `region` 1 is the head. */
-  damage: { tick: number; victim: number; attacker: number; amount: number; region: number; killed: boolean; class: string }[]
+  damage: { tick: number; victim: number; attacker: number; amount: number; region: number; killed: boolean; class: string; causer: string }[]
   deaths: { tick: number; killer: number; victim: number }[]
+  revives: { tick: number; player: number }[]
+  /** The game's own scoreboard at the end of the file. */
+  scores: { player: number; kills: number; deaths: number }[]
 }
 
 /** Movement rows, sorted by body and then tick. */

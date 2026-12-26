@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { analyse } from '../src/core/analysis'
 import { Flag, Key } from '../src/core/types'
+import { gameById } from '../src/games/registry'
 import { buildMatch, findRounds, findSides, loadReplay } from '../src/games/valorant/load'
 import { readReplay, type Movement, type Replay } from '../src/games/valorant/reader'
 
@@ -30,12 +31,14 @@ function replay(change: Partial<Replay> = {}): [Replay, Movement] {
     results: [{ tick: 600, round: 0, winner: 'Red', winnerRole: 'attacker' }],
     held: [{ tick: 60, body: 10, class: KNIFE }, { tick: 250, body: 10, class: VANDAL }],
     shots: [
-      { tick: 150, body: 10, class: VANDAL, origin: null },
-      { tick: 280, body: 10, class: VANDAL, origin: null },
-      { tick: 400, body: 10, class: VANDAL, origin: null },
+      { tick: 150, body: 10, class: VANDAL, origin: null, offAim: null },
+      { tick: 280, body: 10, class: VANDAL, origin: null, offAim: null },
+      { tick: 400, body: 10, class: VANDAL, origin: null, offAim: null },
     ],
-    damage: [{ tick: 400, victim: 20, attacker: 1, amount: 160, region: 1, killed: true, class: VANDAL }],
+    damage: [{ tick: 400, victim: 20, attacker: 1, amount: 160, region: 1, killed: true, class: VANDAL, causer: '' }],
     deaths: [{ tick: 402, killer: 10, victim: 20 }],
+    revives: [],
+    scores: [],
     ...change,
   }, movement]
 }
@@ -89,7 +92,37 @@ describe('Valorant replays', () => {
 
   it('skips a round that was never decided', () => {
     const phases = [4, 5, 2, 3, 4].map((phase, i) => ({ tick: i * 10, phase }))
-    expect(findRounds({ phases })).toEqual([{ number: 1, start: 0, end: 10 }])
+    expect(findRounds({ phases, deaths: [] })).toEqual([{ number: 1, start: 0, decided: 10, end: 10 }])
+  })
+
+  it('keeps the first start when the fighting phase is announced twice', () => {
+    const phases = [3, 4, 4, 5].map((phase, i) => ({ tick: i * 10, phase }))
+    expect(findRounds({ phases, deaths: [] })[0].start).toBe(10)
+  })
+
+  it('counts late kills but not dying to the spike after the round, like the scoreboard', () => {
+    const late = buildMatch(...replay({ deaths: [{ tick: 630, killer: 10, victim: 20 }, { tick: 610, killer: 10, victim: 10 }] }))
+    expect(late.rounds[0].end).toBe(630)
+    expect(late.kills.map((k) => [k.attacker, k.victim])).toEqual([[0, 1]])
+    const spike = buildMatch(...replay({ deaths: [{ tick: 500, killer: 20, victim: 20 }] }))
+    expect(spike.kills.map((k) => [k.attacker, k.victim])).toEqual([[-1, 1]])
+  })
+
+  it('brings a revived player back', () => {
+    const match = buildMatch(...replay({ revives: [{ tick: 450, player: 2 }] }))
+    const flags = match.players[1].track.flags
+    expect(flags[449 - match.firstTick] & Flag.Alive).toBe(0)
+    expect(flags[450 - match.firstTick] & Flag.Alive).toBeTruthy()
+  })
+
+  it('leaves a player on the map while a duel takes them off it', () => {
+    const [r, m] = replay()
+    // Rows start at tick 100, so this covers ticks 300 to 359.
+    for (let row = 200; row < 260; row++) m.x[row] = -32768
+    const match = buildMatch(r, m)
+    const { track } = match.players[0]
+    const i = 320 - match.firstTick
+    expect([track.x[i], track.flags[i] & Flag.Alive]).toEqual([299, Flag.Alive])
   })
 
   it('follows the side switch, and keeps the last known sides when a result is missing', () => {
@@ -118,8 +151,25 @@ describe.skipIf(!file || !existsSync(file))('a real replay (set REPLAY=path)', (
       off.push(Math.hypot(track.x[i] - s.origin[0], track.y[i] + s.origin[1]))
     }
     off.sort((a, b) => a - b)
-    console.log(`Shots checked: ${off.length}. Furthest from the shooter: ${off.at(-1)?.toFixed(1)} cm`)
+    console.log(`Shots checked: ${off.length}. Typical distance from the shooter: ${off[off.length >> 1]?.toFixed(1)} cm`)
     // One tick of running is about 5 cm, so a larger typical distance means the two are out of step.
     if (off.length) expect(off[off.length >> 1]).toBeLessThan(5)
+
+    // The scoreboard and the deaths are stored separately, so they check each other.
+    let wrong = 0
+    replay.players.forEach((p, i) => {
+      const score = replay.scores.find((x) => x.player === p.id)
+      if (score && score.kills !== match.kills.filter((k) => k.attacker === i).length) wrong++
+      if (score && score.deaths !== match.kills.filter((k) => k.victim === i).length) wrong++
+    })
+    console.log(`Scoreboard numbers that differ: ${wrong} of ${replay.players.length * 2}`)
+    expect(wrong).toBeLessThanOrEqual(replay.players.length / 5)
+
+    // Slow first bullets from these guns should go where they were aimed, and fast ones should not.
+    const { shots } = analyse(match, gameById('valorant').rules)
+    const clean = shots.filter((s) => s.first && s.verdict !== 'air' && ['Vandal', 'Phantom', 'Ghost', 'Sheriff'].includes(s.weapon) && match.shots[s.index].offAim !== undefined)
+    const agree = clean.filter((s) => (match.shots[s.index].offAim! <= 0.4) === (s.verdict === 'accurate'))
+    console.log(`Verdict agrees with the bullet for ${agree.length} of ${clean.length} opening bullets`)
+    if (clean.length >= 50) expect(agree.length / clean.length).toBeGreaterThan(0.85)
   }, 60_000)
 })
