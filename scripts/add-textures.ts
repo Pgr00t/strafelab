@@ -45,10 +45,12 @@ try {
   const doc = await io.read(join(folder, model))
   doc.setLogger(new Logger(Logger.Verbosity.ERROR))
   strip(doc, haze)
+  // Counted now, because the next step turns single-pixel textures into plain colours.
+  const used = new Set(doc.getRoot().listMaterials().map((m) => m.getBaseColorTexture()))
+  const dots = [...used].filter((t) => t?.getSize()?.every((n) => n === 1)).length
+  if (dots > 15) console.warn(`${dots} textures are a single pixel, so their surfaces will look flat. Export the map again with the current script.`)
   // Simplified one object at a time, before objects with the same surface are joined.
   await doc.transform(prune(), dedup(), weld(), simplify({ simplifier: MeshoptSimplifier, ratio: 0, error: SIMPLER, lockBorder: true }))
-  const dots = doc.getRoot().listTextures().filter((t) => t.getSize()?.every((n) => n === 1)).length
-  if (dots > 5) console.warn(`${dots} textures are a single pixel, so their surfaces will look flat. Export the map again with the current script.`)
   await doc.transform(flatten(), joinMeshes(), prune())
   checkPlace(doc)
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }))
