@@ -122,8 +122,10 @@ export class Scene {
     this.camera.up.set(0, 0, 1)
     this.scene.background = new THREE.Color(COLOR.sky)
     this.scene.fog = new THREE.Fog(COLOR.sky, 2500, 9000)
-    this.scene.add(new THREE.HemisphereLight(0xe9f0f6, 0xb09c82, 2.6))
-    const sun = new THREE.DirectionalLight(0xfff0d8, 1.9)
+    // Real textures are darker than the plain colours.
+    const bright = textured ? 1.35 : 1
+    this.scene.add(new THREE.HemisphereLight(0xe9f0f6, 0xb09c82, 2.6 * bright))
+    const sun = new THREE.DirectionalLight(0xfff0d8, 1.9 * bright)
     sun.position.set(0.45, 0.8, 1.1)
     this.scene.add(sun, this.passing)
 

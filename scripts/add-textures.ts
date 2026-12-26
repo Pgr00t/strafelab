@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { NodeIO, type Document } from '@gltf-transform/core'
+import { Logger, NodeIO, type Document } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { dedup, flatten, join as joinMeshes, meshopt, prune } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
@@ -38,6 +38,7 @@ try {
   await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready])
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder })
   const doc = await io.read(join(folder, model))
+  doc.setLogger(new Logger(Logger.Verbosity.ERROR))
   strip(doc)
   await doc.transform(prune(), dedup(), flatten(), joinMeshes(), prune())
   checkPlace(doc)
@@ -58,17 +59,23 @@ try {
 function keepColour(file: string): number {
   const gltf = JSON.parse(readFileSync(file, 'utf8'))
   const used = new Set<number>()
+  const isMissing = (image: any) => ![image.uri?.replace(/\.png$/i, '.jpg'), image.uri].some((f) => f && existsSync(join(folder, decodeURIComponent(f))))
   for (const m of gltf.materials ?? []) {
     const colour = m.pbrMetallicRoughness?.baseColorTexture
-    m.pbrMetallicRoughness = { baseColorFactor: m.pbrMetallicRoughness?.baseColorFactor, baseColorTexture: colour, metallicFactor: 0 }
+    const black = m.extras?.vmat?.ShaderName === 'csgo_black_unlit.vfx'
+    const lost = colour && isMissing(gltf.images[gltf.textures[colour.index].source])
+    if (lost) console.warn(`missing texture, drawn in grey: ${m.name}`)
+    m.pbrMetallicRoughness = {
+      baseColorFactor: black ? [0, 0, 0, 1] : lost ? [0.25, 0.25, 0.25, 1] : m.pbrMetallicRoughness?.baseColorFactor,
+      ...(!lost && { baseColorTexture: colour }), metallicFactor: 0,
+    }
     for (const extra of ['normalTexture', 'occlusionTexture', 'emissiveTexture', 'emissiveFactor', 'extensions', 'extras']) delete m[extra]
-    if (colour) used.add(gltf.textures[colour.index].source)
+    if (colour && !lost) used.add(gltf.textures[colour.index].source)
   }
   let found = 0
   ;(gltf.images ?? []).forEach((image: any, i: number) => {
     const jpg = image.uri?.replace(/\.png$/i, '.jpg')
     const real = !used.has(i) || !image.uri ? undefined : [jpg, image.uri].find((f) => existsSync(join(folder, decodeURIComponent(f))))
-    if (used.has(i) && !real) console.warn(`missing texture: ${image.uri}`)
     if (real) found++
     image.uri = real ?? EMPTY
     image.mimeType = real?.endsWith('.jpg') ? 'image/jpeg' : 'image/png'

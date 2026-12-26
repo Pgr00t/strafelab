@@ -53,7 +53,7 @@ New-Item -ItemType Directory $small | Out-Null
 $count = 0
 foreach ($file in Get-ChildItem $work -Filter '*.png') {
   # The 3D view uses colour only, not surface bumps or shine.
-  if ($file.Name -match '_normal|_orm_|_rough|_metal') { continue }
+  if ($file.Name -match '_normal|_orm_|_rough|_metal' -and $file.Name -notmatch '_color') { continue }
   $image = [Drawing.Image]::FromFile($file.FullName)
   try {
     $scale = [Math]::Min(1, $Size / [Math]::Max($image.Width, $image.Height))
