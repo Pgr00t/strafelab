@@ -38,7 +38,7 @@ The map images belong to Valve and Riot Games, so they are not in this repo. `np
 
 On Windows, Strafelab can draw the speed graph over CS2 while the game plays your demo.
 
-**Status:** tested with simulated game messages only. It has not been tried with CS2 itself yet.
+**Status:** early. It has run once with CS2 itself, following a real demo in Fullscreen Windowed at 2560x1440. The F9 jump and the exact timing have not been checked separately yet.
 
 1. Build it with `./scripts/package-windows.sh` (needs bash and Node), then unpack `release/Strafelab-windows.zip` on the Windows PC.
 2. In CS2's video settings, choose **Fullscreen Windowed**, then close the game.
