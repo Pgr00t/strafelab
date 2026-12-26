@@ -8,18 +8,22 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { Logger, NodeIO, type Document } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
-import { dedup, flatten, join as joinMeshes, meshopt, prune } from '@gltf-transform/functions'
-import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
+import { dedup, flatten, join as joinMeshes, meshopt, prune, simplify, weld } from '@gltf-transform/functions'
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import { viewToGame } from '../src/core/axes'
 import { readMesh } from '../src/core/mesh'
 import { unzip } from './unzip'
 
+/** Drifting dust and steam, which are flat cards that only look right in the game. */
+const HAZE = 'csgo_effects.vfx'
 /** Surfaces that only the map editor shows. */
 const HIDDEN = /^(tools|sky)|\/(tools|skybox)\//i
 /** How far apart the two versions of a map may be, in game units. */
 const FAR_OFF = 24
+/** How much a surface may move when its shape is simplified, as a share of the object's size. */
+const SIMPLER = 0.001
 const EMPTY = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4//8/AwAI/AL+p5qgoAAAAABJRU5ErkJggg=='
 
 const [path] = process.argv.slice(2)
@@ -33,14 +37,19 @@ try {
   if (unpacked) for (const [name, data] of unzip(readFileSync(path))) if (!/[\\/]/.test(name)) writeFileSync(join(unpacked, name), data)
   const model = readdirSync(folder).find((f) => f.endsWith('.gltf') && !f.includes('_physics'))
   if (!model) throw new Error('There is no .gltf file in it.')
-  const colours = keepColour(join(folder, model))
+  const haze = new Set<string>()
+  const colours = keepColour(join(folder, model), haze)
 
-  await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready])
+  await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready, MeshoptDecoder.ready])
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder })
   const doc = await io.read(join(folder, model))
   doc.setLogger(new Logger(Logger.Verbosity.ERROR))
-  strip(doc)
-  await doc.transform(prune(), dedup(), flatten(), joinMeshes(), prune())
+  strip(doc, haze)
+  // Simplified one object at a time, before objects with the same surface are joined.
+  await doc.transform(prune(), dedup(), weld(), simplify({ simplifier: MeshoptSimplifier, ratio: 0, error: SIMPLER, lockBorder: true }))
+  const dots = doc.getRoot().listTextures().filter((t) => t.getSize()?.every((n) => n === 1)).length
+  if (dots > 5) console.warn(`${dots} textures are a single pixel, so their surfaces will look flat. Export the map again with the current script.`)
+  await doc.transform(flatten(), joinMeshes(), prune())
   checkPlace(doc)
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }))
 
@@ -56,13 +65,14 @@ try {
 }
 
 /** Points the model at the shrunken colour textures and drops the rest. Returns how many are used. */
-function keepColour(file: string): number {
+function keepColour(file: string, haze: Set<string>): number {
   const gltf = JSON.parse(readFileSync(file, 'utf8'))
   const used = new Set<number>()
   const isMissing = (image: any) => ![image.uri?.replace(/\.png$/i, '.jpg'), image.uri].some((f) => f && existsSync(join(folder, decodeURIComponent(f))))
   for (const m of gltf.materials ?? []) {
     const colour = m.pbrMetallicRoughness?.baseColorTexture
     const black = m.extras?.vmat?.ShaderName === 'csgo_black_unlit.vfx'
+    if (m.extras?.vmat?.ShaderName === HAZE) haze.add(m.name)
     const lost = colour && isMissing(gltf.images[gltf.textures[colour.index].source])
     if (lost) console.warn(`missing texture, drawn in grey: ${m.name}`)
     m.pbrMetallicRoughness = {
@@ -85,10 +95,10 @@ function keepColour(file: string): number {
 }
 
 /** Leaves only visible surfaces, with nothing on them that the 3D view doesn't use. */
-function strip(doc: Document) {
+function strip(doc: Document, haze: Set<string>) {
   for (const mesh of doc.getRoot().listMeshes())
     for (const p of mesh.listPrimitives()) {
-      if (HIDDEN.test(p.getMaterial()?.getName() ?? '')) {
+      if (HIDDEN.test(p.getMaterial()?.getName() ?? '') || haze.has(p.getMaterial()?.getName() ?? '')) {
         p.dispose()
         continue
       }

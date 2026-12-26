@@ -56,7 +56,8 @@ foreach ($file in Get-ChildItem $work -Filter '*.png') {
   if ($file.Name -match '_normal|_orm_|_rough|_metal' -and $file.Name -notmatch '_color') { continue }
   $image = [Drawing.Image]::FromFile($file.FullName)
   try {
-    $scale = [Math]::Min(1, $Size / [Math]::Max($image.Width, $image.Height))
+    # 1.0 and not 1: with a whole number, PowerShell rounds the share to 0 and the texture becomes one pixel.
+    $scale = [Math]::Min(1.0, $Size / [Math]::Max($image.Width, $image.Height))
     $w = [Math]::Max(1, [int]($image.Width * $scale))
     $h = [Math]::Max(1, [int]($image.Height * $scale))
     $seeThrough = [Drawing.Image]::IsAlphaPixelFormat($image.PixelFormat)
