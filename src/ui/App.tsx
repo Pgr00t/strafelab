@@ -3,6 +3,7 @@ import type { Match } from '../core/types'
 import { gameById, games } from '../games/registry'
 import { Practice } from './Practice'
 import { Review } from './Review'
+import { isVideo } from './Recording'
 import { openMatch, openSample, STAGE_TEXT } from './open'
 
 type State = { at: 'start'; error?: string } | { at: 'loading'; text: string } | { at: 'review'; match: Match; sample: boolean }
@@ -10,6 +11,7 @@ type State = { at: 'start'; error?: string } | { at: 'loading'; text: string } |
 export function App() {
   const [gameId, setGameId] = useState('cs2')
   const [state, setState] = useState<State>({ at: 'start' })
+  const [video, setVideo] = useState<File | null>(null)
   const [over, setOver] = useState(false)
   const [practising, setPractising] = useState(false)
   const game = gameById(gameId)
@@ -18,6 +20,7 @@ export function App() {
 
   const open = useCallback(async (load: () => Promise<Match>, text: string, sample: boolean) => {
     setPractising(false)
+    setVideo(null)
     setState({ at: 'loading', text })
     try {
       setState({ at: 'review', match: await load(), sample })
@@ -36,6 +39,7 @@ export function App() {
   // Dropping a file anywhere works, on the start screen and during a review.
   useEffect(() => {
     const ready = files !== null && !loading
+    const reviewing = state.at === 'review'
     const drag = (e: DragEvent) => {
       e.preventDefault()
       setOver(ready && e.type === 'dragover')
@@ -43,7 +47,14 @@ export function App() {
     const drop = (e: DragEvent) => {
       e.preventDefault()
       setOver(false)
-      if (ready) openFile(e.dataTransfer?.files[0])
+      if (!ready) return
+      // A match and its recording can be dropped together, or the recording later on.
+      const dropped = [...(e.dataTransfer?.files ?? [])]
+      const recording = dropped.find(isVideo)
+      const replay = dropped.find((f) => !isVideo(f))
+      if (replay) openFile(replay)
+      if (recording && (replay || reviewing)) setVideo(recording)
+      else if (recording) setState({ at: 'start', error: 'Open the match file first, then add its video. You can also drop both together.' })
     }
     addEventListener('dragover', drag)
     addEventListener('dragleave', drag)
@@ -53,7 +64,7 @@ export function App() {
       removeEventListener('dragleave', drag)
       removeEventListener('drop', drop)
     }
-  }, [files, loading, openFile])
+  }, [files, loading, openFile, state.at])
 
   return (
     <div className={over ? 'app over' : 'app'}>
@@ -94,7 +105,7 @@ export function App() {
       {practising ? (
         <Practice key={game.id} game={game} />
       ) : state.at === 'review' ? (
-        <Review key={state.match.firstTick + state.match.map} match={state.match} game={game} sample={state.sample} />
+        <Review key={state.match.firstTick + state.match.map} match={state.match} game={game} sample={state.sample} video={video} onVideo={setVideo} />
       ) : (
         <main className="start">
           <h1>See why your shots miss</h1>

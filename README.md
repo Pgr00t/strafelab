@@ -30,6 +30,8 @@ The match plays back on the game's own overhead map, next to the speed graph. Bo
 - **Lines** are bullets. A solid line ends at the player it hit. A dashed line shows where the shooter was looking. Crosses mark deaths.
 - **To see it in 3D in CS2**, open the same demo in the game and enter the `demo_gototick` command shown under the map. A demo stores positions, not video, so Strafelab can't show the first-person view itself.
 
+**With your own video:** choose **Add your video of this match**, or drop the video on the page. Line it up once by picking the same kill in both, and from then on the video, map and graph move together. The video stays on your computer, and the browser remembers how it was lined up. It shows whoever recorded it, whichever player is picked in Strafelab. MP4 and WebM work best.
+
 The map images belong to Valve and Riot Games, so they are not in this repo. `npm run dev` downloads them the first time. After a game update, run `npm run maps` to get the newest ones. A map without an official overhead image, such as most workshop maps, shows positions only. Smokes, grenades and the bomb are not drawn yet.
 
 ## Practice

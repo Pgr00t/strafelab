@@ -1,7 +1,9 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { advise, analyse, type Fight, type PlayerStats } from '../core/analysis'
+import { tickAt } from '../core/sync'
 import { type GameModule, type GameRules, type Match } from '../core/types'
 import { clock, Playback, RoundBar } from './Playback'
+import { AddRecording, RecordingPanel, useRecording } from './Recording'
 import { Timeline } from './Timeline'
 
 const PCT = (v: number | null) => (v === null ? '–' : `${Math.round(v * 100)}%`)
@@ -13,7 +15,16 @@ const NO_FIGHT: Pick<Fight, 'shots' | 'quickStops'> = { shots: [], quickStops: [
 /** Length of the graph while no fight is going on. */
 const QUIET_S = 6
 
-export function Review({ match, game, sample }: { match: Match; game: GameModule; sample: boolean }) {
+interface Props {
+  match: Match
+  game: GameModule
+  sample: boolean
+  /** The player's own video of this match. */
+  video: File | null
+  onVideo: (f: File | null) => void
+}
+
+export function Review({ match, game, sample, video: videoFile, onVideo }: Props) {
   const analysis = useMemo(() => analyse(match, game.rules), [match, game])
   const [player, setPlayer] = useState(() => analysis.stats.reduce((best, s) => (s.kills > analysis.stats[best].kills ? s.player : best), 0))
   const fights = analysis.fights[player]
@@ -35,6 +46,8 @@ export function Review({ match, game, sample }: { match: Match; game: GameModule
   const [rate, setRate] = useState(0.25)
   const [whole, setWhole] = useState(false)
   const at = useRef(tick)
+  const recording = useRecording(match, videoFile)
+  const { timeAt, offset } = recording
 
   const round = match.rounds.find((r) => tick >= r.start && tick <= r.end)!
   const covers = (f: Fight | undefined) => f !== undefined && f.round === round.number && tick >= span(f).from && tick <= span(f).to
@@ -71,17 +84,46 @@ export function Review({ match, game, sample }: { match: Match; game: GameModule
   useEffect(() => {
     if (!playing) return
     let last = performance.now()
+    const video = recording.video.current
     let frame = requestAnimationFrame(function step(now) {
-      // The first frame can carry a time from just before playback started.
-      at.current = Math.min(stopAt, at.current + (Math.max(0, now - last) / 1000) * match.tickRate * rate)
-      setTick(at.current)
+      const time = timeAt(at.current)
+      if (video && time !== null && !(video.ended && time > video.currentTime - 0.1)) {
+        // The recording sets the pace, so the map and graph can't drift away from it.
+        if (video.paused) {
+          if (Math.abs(video.currentTime - time) > 0.005) video.currentTime = time
+          video.playbackRate = rate
+          // Slowed-down sound is only noise.
+          video.muted = rate < 0.5
+          video.play().catch((e: DOMException) => {
+            if (e.name === 'NotAllowedError') video.muted = true
+          })
+        } else if (!video.seeking) at.current = Math.min(stopAt, Math.max(at.current, tickAt(offset!, video.currentTime, match.tickRate)))
+      } else {
+        if (video && !video.paused) video.pause()
+        advance(now)
+      }
       last = now
+      setTick(at.current)
       if (at.current >= stopAt) setPlaying(false)
       else frame = requestAnimationFrame(step)
     })
-    return () => cancelAnimationFrame(frame)
+    const advance = (now: number) => {
+      // The first frame can carry a time from just before playback started.
+      at.current = Math.min(stopAt, at.current + (Math.max(0, now - last) / 1000) * match.tickRate * rate)
+    }
+    return () => {
+      cancelAnimationFrame(frame)
+      video?.pause()
+    }
     // eslint-disable-next-line
-  }, [playing, rate, stopAt])
+  }, [playing, rate, stopAt, timeAt(tick) === null, offset])
+
+  // While paused, the recording shows the same instant as the map.
+  useEffect(() => {
+    const time = playing ? null : timeAt(tick)
+    if (time !== null) recording.show(time)
+    // eslint-disable-next-line
+  }, [playing, tick, timeAt(tick)])
 
   const toggle = () => {
     if (!playing && at.current >= stopAt) seek(whole || !fight ? round.start : from)
@@ -188,7 +230,9 @@ export function Review({ match, game, sample }: { match: Match; game: GameModule
             <span className="hint">Space plays. Arrow keys step one tick, or one shot with Shift.</span>
           </div>
           <RoundBar match={match} player={player} round={round} fights={fights} shots={myShots} span={span} tick={tick} onSeek={jump} />
-          <div className="sync">
+          {!videoFile && <AddRecording onPick={onVideo} />}
+          <div className={videoFile ? 'sync with-video' : 'sync'}>
+            {videoFile && <RecordingPanel recording={recording} tick={tick} tickRate={match.tickRate} onPick={onVideo} onHold={() => setPlaying(false)} />}
             <Playback match={match} game={game} player={player} round={round} tick={tick} shots={roundShots} sample={sample} />
             <Timeline match={match} rules={game.rules} player={player} fight={fight ?? NO_FIGHT} from={from} to={to} zero={round.start} tick={tick} onSeek={jump} />
           </div>
