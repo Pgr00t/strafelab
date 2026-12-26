@@ -72,7 +72,8 @@ export function Review({ match, game, sample }: { match: Match; game: GameModule
     if (!playing) return
     let last = performance.now()
     let frame = requestAnimationFrame(function step(now) {
-      at.current = Math.min(stopAt, at.current + ((now - last) / 1000) * match.tickRate * rate)
+      // The first frame can carry a time from just before playback started.
+      at.current = Math.min(stopAt, at.current + (Math.max(0, now - last) / 1000) * match.tickRate * rate)
       setTick(at.current)
       last = now
       if (at.current >= stopAt) setPlaying(false)
