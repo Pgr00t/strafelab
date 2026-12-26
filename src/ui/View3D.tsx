@@ -3,7 +3,8 @@ import type { JudgedShot } from '../core/analysis'
 import { readMesh, type MapMesh } from '../core/mesh'
 import { Flag, type GameModule, type Match, type Round } from '../core/types'
 import { MomentLabels } from './Playback'
-import { isAlive, Scene, type Camera, type Moment } from './scene'
+import type { Group } from 'three'
+import { isAlive, loadTextured, Scene, type Camera, type Moment } from './scene'
 
 const CAMERAS: { id: Camera; label: string }[] = [
   { id: 'eyes', label: "Player's eyes" },
@@ -17,7 +18,7 @@ const FLY = 700
 const FLY_FAST = 2200
 const FLY_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ShiftLeft', 'ShiftRight']
 
-type Shape = { state: 'loading' } | { state: 'none'; why: string } | { state: 'ready'; mesh: MapMesh }
+type Shape = { state: 'loading' } | { state: 'none'; why: string } | { state: 'ready'; mesh: MapMesh; textured: Group | null }
 
 function useShape(match: Match): Shape {
   const [shape, setShape] = useState<Shape>({ state: 'loading' })
@@ -31,7 +32,12 @@ function useShape(match: Match): Shape {
       if (!index) return { state: 'none', why: 'The 3D maps are not downloaded yet. Run "npm run maps", then reload.' }
       if (!index.maps.includes(name)) return { state: 'none', why: `There is no 3D version of ${name}. Switch to Map to see this match from above.` }
       const res = await fetch(`${folder}${name}.mesh`)
-      return { state: 'ready', mesh: readMesh(await res.arrayBuffer()) }
+      const mesh = readMesh(await res.arrayBuffer())
+      const pretty = `./maps/${match.game}/textured/`
+      const own: { maps: string[] } | null = await fetch(`${pretty}index.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      // A textured map that won't open is no reason to show nothing.
+      const textured = own?.maps.includes(name) ? await loadTextured(`${pretty}${name}.glb`).catch(() => null) : null
+      return { state: 'ready', mesh, textured }
     }
     setShape({ state: 'loading' })
     load()
@@ -80,7 +86,7 @@ export default function View3D({ match, game, player, round, tick, shots, switch
   useEffect(() => {
     if (shape.state !== 'ready') return
     try {
-      scene.current = new Scene(canvas.current!, match, shape.mesh)
+      scene.current = new Scene(canvas.current!, match, shape.mesh, shape.textured)
     } catch {
       setFailed(true)
       return

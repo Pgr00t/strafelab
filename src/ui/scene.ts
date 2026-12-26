@@ -1,6 +1,9 @@
 import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import type { JudgedShot } from '../core/analysis'
+import { viewToGame } from '../core/axes'
 import type { MapMesh } from '../core/mesh'
 import { Flag, type Effect, type Match, type Round } from '../core/types'
 
@@ -114,7 +117,7 @@ export class Scene {
   }
   private readonly free = { at: new THREE.Vector3(), pitch: 0, yaw: 0 }
 
-  constructor(canvas: HTMLCanvasElement, private readonly match: Match, map: MapMesh) {
+  constructor(canvas: HTMLCanvasElement, private readonly match: Match, map: MapMesh, textured: THREE.Group | null) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
     this.camera.up.set(0, 0, 1)
     this.scene.background = new THREE.Color(COLOR.sky)
@@ -128,10 +131,8 @@ export class Scene {
     shape.setAttribute('position', new THREE.BufferAttribute(map.positions, 3))
     shape.setIndex(new THREE.BufferAttribute(map.triangles, 1))
     this.walls = new MeshBVH(shape)
-    this.scene.add(new THREE.Mesh(shape, stone()))
-    // Without textures, corners are hard to tell apart, so sharp ones get a thin line.
-    const corners = new THREE.EdgesGeometry(shape, EDGE_ANGLE)
-    this.scene.add(new THREE.LineSegments(corners, new THREE.LineBasicMaterial({ color: 0x2b2620, transparent: true, opacity: 0.4 })))
+    if (textured) this.scene.add(textured)
+    else this.scene.add(...plainMap(shape))
 
     this.hits = new Map(match.hits.filter((h) => h.byGun).map((h) => [`${h.attacker}:${h.tick}`, h.victim]))
     this.bodies = match.players.map((p) => makeBody(p.name))
@@ -323,6 +324,35 @@ export class Scene {
 }
 
 const glow = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false })
+
+/** Opens a map exported from the player's own CS2, textures included. */
+export async function loadTextured(url: string): Promise<THREE.Group> {
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)
+  scene.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return
+    const from = o.material as THREE.MeshStandardMaterial
+    if (from.map) from.map.anisotropy = 8
+    // The game's baked light isn't exported, so plain daylight from the scene stands in for it.
+    o.material = new THREE.MeshLambertMaterial({
+      map: from.map, color: from.color, side: from.side, transparent: from.transparent, opacity: from.opacity, alphaTest: from.alphaTest,
+      depthWrite: from.depthWrite, vertexColors: from.vertexColors,
+      // Decals lie exactly on a wall and would flicker without a nudge.
+      polygonOffset: from.transparent, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
+    })
+    from.dispose()
+  })
+  const group = new THREE.Group()
+  group.matrixAutoUpdate = false
+  group.matrix.copy(viewToGame)
+  group.add(scene)
+  return group
+}
+
+/** The collision shape itself. Without textures, corners are hard to tell apart, so sharp ones get a thin line. */
+function plainMap(shape: THREE.BufferGeometry): THREE.Object3D[] {
+  const lines = new THREE.LineBasicMaterial({ color: 0x2b2620, transparent: true, opacity: 0.4 })
+  return [new THREE.Mesh(shape, stone()), new THREE.LineSegments(new THREE.EdgesGeometry(shape, EDGE_ANGLE), lines)]
+}
 
 /** The map file holds shapes only, so surfaces are coloured by which way they face. */
 function stone() {

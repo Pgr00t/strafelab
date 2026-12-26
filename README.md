@@ -45,6 +45,15 @@ The map is the solid shape the game uses for collisions, simplified to about 8 g
 
 `npm run dev` downloads the shapes of 22 maps (47 MB) the first time. They come from the current version of the game, so an old demo can differ where Valve has changed the map. On the sample match, 90% of the positions checked are within 13 units of the 3D floor, most of them within 3. Only Mirage has been checked this way. Workshop maps have no 3D version.
 
+**With the game's own textures:** on a Windows PC with CS2, export a map from your copy of the game, then add the zip it makes. Do this once per map.
+
+```sh
+powershell -ExecutionPolicy Bypass -File scripts/export-textures.ps1 -Map de_mirage
+npm run textures -- path/to/de_mirage.zip
+```
+
+The export only reads the game's files. It downloads [Source 2 Viewer](https://s2v.app), checks it, and keeps everything in the `strafelab-textures` folder in your user folder. The game's baked lighting isn't part of the export. The textures belong to Valve, so don't share them or add them to this repo.
+
 Valorant has no 3D view, because nobody publishes the shapes of its maps.
 
 **With your own video:** choose **Add your video of this match**, or drop the video on the page. Line it up once by picking the same kill in both, and from then on the video, map and graph move together. The video stays on your computer, and the browser remembers how it was lined up. It shows whoever recorded it, whichever player is picked in Strafelab. MP4 and WebM work best.
@@ -133,7 +142,7 @@ npm run sample -- path/to/match.dem 5      # rebuilds a sample, with names remov
 - Valorant replay reading by [vrfkit](https://github.com/yakisoba0728/vrfkit), Apache 2.0, with a [small change](readers/valorant/vrfkit-browser.patch) so it runs in a browser. Its notices are in [public/valorant-reader-licenses.txt](public/valorant-reader-licenses.txt). The practice recording comes from the test files of [ValorantReplayParser](https://github.com/michel-giehl/ValorantReplayParser), MIT licensed, with account ids removed.
 - CS2 map images and their positions are downloaded from [cs2-map-icons](https://github.com/MurkyYT/cs2-map-icons), which extracts them from the game. They are the property of Valve.
 - The shapes of CS2's maps are downloaded from [awpy-data](https://github.com/pnxenopoulos/awpy-data), which extracts them from the game. They are the property of Valve.
-- 3D drawing by [three.js](https://threejs.org) and [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh), both MIT licensed.
+- 3D drawing by [three.js](https://threejs.org) and [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh), both MIT licensed. Map export by [Source 2 Viewer](https://github.com/ValveResourceFormat/ValveResourceFormat), MIT licensed, and [glTF Transform](https://gltf-transform.dev), MIT licensed.
 - Valorant map images are downloaded from [Valorant-API](https://valorant-api.com). Strafelab was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.
 - The speed graph idea comes from [COPE](https://cope.run/) by HOUNGOUNGAGNE. Strafelab shares no code with it.
 
