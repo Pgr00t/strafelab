@@ -4,3 +4,5 @@ dist
 *.dem.*
 .DS_Store
 public/maps
+dist-desktop
+release

@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { advise, analyse, type Fight, type PlayerStats } from '../core/analysis'
 import { tickAt } from '../core/sync'
 import { type GameModule, type GameRules, type Match } from '../core/types'
+import { OpenInGame } from './OpenInGame'
 import { clock, Playback, RoundBar } from './Playback'
 import { AddRecording, RecordingPanel, useRecording } from './Recording'
 import { Timeline } from './Timeline'
@@ -19,12 +20,14 @@ interface Props {
   match: Match
   game: GameModule
   sample: boolean
+  /** The match file, or null for the sample. */
+  file: File | null
   /** The player's own video of this match. */
   video: File | null
   onVideo: (f: File | null) => void
 }
 
-export function Review({ match, game, sample, video: videoFile, onVideo }: Props) {
+export function Review({ match, game, sample, file, video: videoFile, onVideo }: Props) {
   const analysis = useMemo(() => analyse(match, game.rules), [match, game])
   const [player, setPlayer] = useState(() => analysis.stats.reduce((best, s) => (s.kills > analysis.stats[best].kills ? s.player : best), 0))
   const fights = analysis.fights[player]
@@ -196,6 +199,7 @@ export function Review({ match, game, sample, video: videoFile, onVideo }: Props
           </ol>
         </nav>
         <div className="stage">
+          {window.strafelab && file && game.id === 'cs2' && <OpenInGame match={match} file={file} tick={Math.floor(tick)} player={player} playing={playing} />}
           <div className="controls">
             <button className="play" onClick={toggle}>
               {playing ? 'Pause' : 'Play'}

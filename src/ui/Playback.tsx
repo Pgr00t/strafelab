@@ -12,6 +12,8 @@ const COLOR = { a: '#f0883e', b: '#58a6ff', ink: '#ffffff', quiet: '#c9c9c9', ha
 
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
+const RETRY = window.strafelab ? 'Connect to the internet and start Strafelab again.' : 'Run "npm run maps", then reload.'
+
 type Artwork = { state: 'loading' } | { state: 'none'; why: string } | { state: 'ready'; map: MapFile; images: HTMLImageElement[] }
 
 function useArtwork(game: string, map: string): Artwork {
@@ -22,7 +24,7 @@ function useArtwork(game: string, map: string): Artwork {
       const folder = `./maps/${game}/`
       // A missing file can come back as the app's own page, which fails to parse.
       const index: Record<string, MapFile> | null = await fetch(`${folder}index.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-      if (!index) return { state: 'none', why: 'The map images are not downloaded yet. Run "npm run maps", then reload.' }
+      if (!index) return { state: 'none', why: `The map images are not downloaded yet. ${RETRY}` }
       const found = index[map.slice(map.lastIndexOf('/') + 1)]
       if (!found) return { state: 'none', why: `There is no official overhead image for ${map}, so only positions are shown.` }
       const images = await Promise.all(
@@ -37,7 +39,7 @@ function useArtwork(game: string, map: string): Artwork {
     }
     setArt({ state: 'loading' })
     load()
-      .catch((): Artwork => ({ state: 'none', why: 'The map image could not be opened. Run "npm run maps", then reload.' }))
+      .catch((): Artwork => ({ state: 'none', why: `The map image could not be opened. ${RETRY}` }))
       .then((a) => live && setArt(a))
     return () => {
       live = false

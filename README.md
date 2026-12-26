@@ -34,6 +34,25 @@ The match plays back on the game's own overhead map, next to the speed graph. Bo
 
 The map images belong to Valve and Riot Games, so they are not in this repo. `npm run dev` downloads them the first time. After a game update, run `npm run maps` to get the newest ones. A map without an official overhead image, such as most workshop maps, shows positions only. Smokes, grenades and the bomb are not drawn yet.
 
+## Watch in CS2 with the graph on top
+
+On Windows, Strafelab can draw the speed graph over CS2 while the game plays your demo.
+
+**Status:** tested with simulated game messages only. It has not been tried with CS2 itself yet.
+
+1. Build it with `./scripts/package-windows.sh` (needs bash and Node), then unpack `release/Strafelab-windows.zip` on the Windows PC.
+2. In CS2's video settings, choose **Fullscreen Windowed**, then close the game.
+3. Drop your `.dem` file on `Strafelab.exe`, and choose **Watch in CS2 with the graph on top**.
+
+The panel shows the player you are watching: speed, keys, shots, and how early or late the last shot was. In CS2, **F9** goes to the moment picked in Strafelab. **Ctrl+Alt+G** hides the panel, and **Ctrl+Alt+Left/Right** shifts it by 25 ms if it is slightly off.
+
+How it works, and what it means for VAC:
+
+- The panel is a separate window above the game. Nothing is loaded into CS2, its program files stay as they are, and its memory is not read.
+- CS2 reports player positions through Game State Integration, Valve's own feed for broadcast overlays. Strafelab compares them with the demo to find the exact moment.
+- CS2 starts normally through Steam. Strafelab adds three text files to `game/csgo/cfg` and removes them when it closes. The F9 key stays set in CS2 until you change it.
+- Valve has not reviewed or approved this program. It only follows a demo you opened in it, and shows nothing during a live match.
+
 ## Practice
 
 Choose **Practice** at the top to train the rhythm: strafe, let your speed dip under the line, shoot, and move again.

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Match } from '../core/types'
+import { startFile } from '../desktop'
 import { gameById, games } from '../games/registry'
 import { Practice } from './Practice'
 import { Review } from './Review'
 import { isVideo } from './Recording'
 import { openMatch, openSample, STAGE_TEXT } from './open'
 
-type State = { at: 'start'; error?: string } | { at: 'loading'; text: string } | { at: 'review'; match: Match; sample: boolean }
+type State = { at: 'start'; error?: string } | { at: 'loading'; text: string } | { at: 'review'; match: Match; sample: boolean; file: File | null }
 
 export function App() {
   const [gameId, setGameId] = useState('cs2')
@@ -18,12 +19,12 @@ export function App() {
   const files = game.status === 'ready' ? game.files : null
   const loading = state.at === 'loading'
 
-  const open = useCallback(async (load: () => Promise<Match>, text: string, sample: boolean) => {
+  const open = useCallback(async (load: () => Promise<Match>, text: string, file: File | null) => {
     setPractising(false)
     setVideo(null)
     setState({ at: 'loading', text })
     try {
-      setState({ at: 'review', match: await load(), sample })
+      setState({ at: 'review', match: await load(), sample: file === null, file })
     } catch (e) {
       setState({ at: 'start', error: e instanceof Error ? e.message : String(e) })
     }
@@ -31,10 +32,16 @@ export function App() {
 
   const openFile = useCallback(
     (file: File | undefined) => {
-      if (file && files) open(() => openMatch(files, file, (s) => setState({ at: 'loading', text: STAGE_TEXT[s] })), 'Opening the file', false)
+      if (file && files) open(() => openMatch(files, file, (s) => setState({ at: 'loading', text: STAGE_TEXT[s] })), 'Opening the file', file)
     },
     [open, files],
   )
+
+  // A demo dropped on the Windows program itself opens straight away.
+  useEffect(() => {
+    window.strafelab?.startFile().then((f) => f && openFile(startFile(f)))
+    // eslint-disable-next-line
+  }, [])
 
   // Dropping a file anywhere works, on the start screen and during a review.
   useEffect(() => {
@@ -105,7 +112,7 @@ export function App() {
       {practising ? (
         <Practice key={game.id} game={game} />
       ) : state.at === 'review' ? (
-        <Review key={state.match.firstTick + state.match.map} match={state.match} game={game} sample={state.sample} video={video} onVideo={setVideo} />
+        <Review key={state.match.firstTick + state.match.map} match={state.match} game={game} sample={state.sample} file={state.file} video={video} onVideo={setVideo} />
       ) : (
         <main className="start">
           <h1>See why your shots miss</h1>
@@ -132,7 +139,7 @@ export function App() {
                 </p>
               )}
               {files.sample && (
-                <button className="plain" onClick={() => open(() => openSample(files.sample!.url), 'Loading the sample', true)}>
+                <button className="plain" onClick={() => open(() => openSample(files.sample!.url), 'Loading the sample', null)}>
                   {files.sample.label}
                 </button>
               )}

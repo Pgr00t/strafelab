@@ -123,6 +123,9 @@ canvas { display: block; }
 .nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .nudge .hint { margin: 0; }
 .nudge .rates button { padding: 5px 9px; font-size: 13px; }
+.ingame { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ingame .notice, .ingame .error { flex-basis: 100%; }
+.ingame .notice p { max-width: 80ch; margin-bottom: 10px; }
 .add { position: relative; display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 10px 16px; border: 1.5px dashed var(--axis); border-radius: 10px; cursor: pointer; }
 .add:hover, .add:focus-within { border-color: var(--accurate); }
 .add input { position: absolute; opacity: 0; width: 1px; height: 1px; }

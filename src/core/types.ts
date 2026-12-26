@@ -23,6 +23,8 @@ export interface Player {
   name: string
   /** Side the player started on, 0 or 1. */
   team: 0 | 1
+  /** Number the game's console uses for this player, if the file has it. */
+  slot?: number
   track: Track
 }
 

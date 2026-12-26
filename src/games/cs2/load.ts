@@ -28,7 +28,7 @@ export function loadDemo(parser: DemoParser, file: Uint8Array, onStage: (s: Stag
 
   onStage('events')
   const header = plain(parser.parseHeader(file))
-  const events = parser.parseEvents(file, EVENTS, [], ['total_rounds_played', 'is_warmup_period']).map(plain)
+  const events = parser.parseEvents(file, EVENTS, ['user_id'], ['total_rounds_played', 'is_warmup_period']).map(plain)
   events.sort((a, b) => a.tick - b.tick)
 
   const spans = findRounds(events)
@@ -66,6 +66,8 @@ export function loadDemo(parser: DemoParser, file: Uint8Array, onStage: (s: Stag
     if (e.event_name === 'round_freeze_end') health.clear()
     if (!inRound(e.tick)) continue
     const user = index.get(e.user_steamid)
+    // The console counts players from 1, the demo from 0.
+    if (user !== undefined && Number.isInteger(e.user_user_id)) players[user].slot ??= e.user_user_id + 1
     const attacker = index.get(e.attacker_steamid) ?? -1
     if (user === undefined) continue
     if (e.event_name === 'weapon_fire') {
