@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Fight, JudgedShot } from '../core/analysis'
 import { levelAt, placeOn, type MapFile, type Place } from '../core/maps'
 import { Flag, type GameModule, type Match, type Round } from '../core/types'
@@ -60,9 +60,11 @@ interface Props {
   /** Every player's shots in this round. */
   shots: JudgedShot[]
   sample: boolean
+  /** Buttons to change to the 3D view, for games that have one. */
+  switcher: ReactNode
 }
 
-export function Playback({ match, game, player, round, tick, shots, sample }: Props) {
+export function Playback({ match, game, player, round, tick, shots, sample, switcher }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const art = useArtwork(match.game, match.map)
   const [follow, setFollow] = useState(false)
@@ -214,15 +216,13 @@ export function Playback({ match, game, player, round, tick, shots, sample }: Pr
     g.globalAlpha = 1
   }, [match, game, place, art, played, player, round, tick, shots, kills, hits, follow, width])
 
-  const feed = kills.filter((k) => k.tick <= tick && tick - k.tick < FEED_S * match.tickRate)
-  const who = (p: number) =>
-    p < 0 ? <span>The map</span> : <span className={round.sides[p] === 0 ? 'a' : 'b'}>{match.players[p].name}</span>
   const command = sample ? null : game.gotoCommand?.(Math.floor(tick))
 
   return (
     <figure className="map">
       <figcaption>
         <h2>Match playback</h2>
+        {switcher}
         <ul className="legend">
           <li><i className="side-a" /> {game.sideNames[0]}</li>
           <li><i className="side-b" /> {game.sideNames[1]}</li>
@@ -233,16 +233,7 @@ export function Playback({ match, game, player, round, tick, shots, sample }: Pr
       </figcaption>
       <div className="screen">
         <canvas ref={canvas} style={{ width, height: HEIGHT }} role="img" aria-label="Players on the map at this moment, seen from above" />
-        <p className="when">
-          <strong>Round {round.number}</strong> {clock((tick - round.start) / match.tickRate)}
-        </p>
-        <ul className="feed">
-          {feed.map((k) => (
-            <li key={`${k.tick}:${k.victim}`}>
-              {who(k.attacker)} {k.weapon}{k.head ? ', headshot' : ''} {who(k.victim)}
-            </li>
-          ))}
-        </ul>
+        <MomentLabels match={match} round={round} tick={tick} />
       </div>
       {art.state === 'none' && <p className="hint">{art.why}</p>}
       {command && <GameLink command={command} />}
@@ -250,12 +241,33 @@ export function Playback({ match, game, player, round, tick, shots, sample }: Pr
   )
 }
 
-/** The demo holds positions, not video, so the 3D view of a moment is in the game itself. */
+/** The round, its time and the latest kills, laid over a picture of the match. */
+export function MomentLabels({ match, round, tick }: { match: Match; round: Round; tick: number }) {
+  const feed = match.kills.filter((k) => k.tick >= round.start && k.tick <= tick && tick - k.tick < FEED_S * match.tickRate)
+  const who = (p: number) =>
+    p < 0 ? <span>The map</span> : <span className={round.sides[p] === 0 ? 'a' : 'b'}>{match.players[p].name}</span>
+  return (
+    <>
+      <p className="when">
+        <strong>Round {round.number}</strong> {clock((tick - round.start) / match.tickRate)}
+      </p>
+      <ul className="feed">
+        {feed.map((k) => (
+          <li key={`${k.tick}:${k.victim}`}>
+            {who(k.attacker)} {k.weapon}{k.head ? ', headshot' : ''} {who(k.victim)}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/** The game itself shows the moment with its own graphics. */
 function GameLink({ command }: { command: string }) {
   const [copied, setCopied] = useState('')
   return (
     <p className="hint goto">
-      To see this moment in 3D, open the demo in the game and enter <code>{command}</code> in the console.
+      To see this moment in the game itself, open the demo there and enter <code>{command}</code> in the console.
       <button onClick={() => navigator.clipboard.writeText(command).then(() => setCopied(command), () => {})}>{copied === command ? 'Copied' : 'Copy'}</button>
     </p>
   )

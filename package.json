@@ -9,10 +9,11 @@
     "node": ">=22"
   },
   "scripts": {
-    "maps": "tsx scripts/get-maps.ts",
-    "predev": "tsx scripts/get-maps.ts --missing",
+    "maps": "tsx scripts/get-maps.ts && tsx scripts/get-3d-maps.ts",
+    "predev": "npm run maps:missing",
     "dev": "vite",
-    "prebuild": "tsx scripts/get-maps.ts --missing",
+    "prebuild": "npm run maps:missing",
+    "maps:missing": "tsx scripts/get-maps.ts --missing && tsx scripts/get-3d-maps.ts --missing",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
@@ -22,12 +23,15 @@
   "dependencies": {
     "@counterstrat/demoparser": "0.2.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0",
+    "three-mesh-bvh": "^0.10.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.4.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",

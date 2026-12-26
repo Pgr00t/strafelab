@@ -28,11 +28,28 @@ The match plays back on the game's own overhead map, next to the speed graph. Bo
 - **Pick a fight** to land on its first shot, then step through with **Previous shot** and **Next shot**, or one tick at a time with the arrow keys.
 - **Whole round** plays everything from start to finish. Drag along the round bar to go to any moment.
 - **Lines** are bullets. A solid line ends at the player it hit. A dashed line shows where the shooter was looking. Crosses mark deaths.
-- **To see it in 3D in CS2**, open the same demo in the game and enter the `demo_gototick` command shown under the map. A demo stores positions, not video, so Strafelab can't show the first-person view itself.
+- **To see it in CS2 itself**, choose **Map**, open the same demo in the game and enter the `demo_gototick` command shown under the map.
+
+### In 3D (Counter-Strike 2)
+
+![A fight seen through a player's eyes in 3D](docs/3d.png)
+
+CS2 matches open in 3D, in step with the graph. Choose **Map** for the view from above.
+
+- **Player's eyes** shows what a player was looking at. **Watch** switches to anyone in the round, so you can also see a fight from the enemy's side. The crosshair is blue when a shot would be accurate and red when the player is too fast.
+- **Behind** follows a player from over the shoulder.
+- **Free camera** goes anywhere. Drag to look, fly with W, A, S, D, Q and E.
+- **See through walls** shows where everyone was at that moment.
+
+The map is the solid shape the game uses for collisions, simplified to about 8 game units (15 cm). It has no textures, and glass is left out. Players are plain figures, not the game's models. Bullets follow the direction the game recorded, without the random spread of each shot. Smokes and fires are drawn at their recorded place and time, but with a fixed round shape. Weapons, grenades in flight and the bomb are not drawn.
+
+`npm run dev` downloads the shapes of 22 maps (47 MB) the first time. They come from the current version of the game, so an old demo can differ where Valve has changed the map. On the sample match, 90% of the positions checked are within 13 units of the 3D floor, most of them within 3. Only Mirage has been checked this way. Workshop maps have no 3D version.
+
+Valorant has no 3D view, because nobody publishes the shapes of its maps.
 
 **With your own video:** choose **Add your video of this match**, or drop the video on the page. Line it up once by picking the same kill in both, and from then on the video, map and graph move together. The video stays on your computer, and the browser remembers how it was lined up. It shows whoever recorded it, whichever player is picked in Strafelab. MP4 and WebM work best.
 
-The map images belong to Valve and Riot Games, so they are not in this repo. `npm run dev` downloads them the first time. After a game update, run `npm run maps` to get the newest ones. A map without an official overhead image, such as most workshop maps, shows positions only. Smokes, grenades and the bomb are not drawn yet.
+The map images belong to Valve and Riot Games, so they are not in this repo. `npm run dev` downloads them the first time. After a game update, run `npm run maps` to get the newest ones. A map without an official overhead image, such as most workshop maps, shows positions only. The overhead map does not show smokes, grenades or the bomb yet.
 
 ## Practice
 
@@ -115,6 +132,8 @@ npm run sample -- path/to/match.dem 5      # rebuilds a sample, with names remov
 - Demo reading by [demoparser](https://github.com/LaihoE/demoparser), through the [@counterstrat/demoparser](https://github.com/counterstrat/demoparser) build. Both are MIT licensed. The sample match comes from demoparser's test file, with names and ids removed.
 - Valorant replay reading by [vrfkit](https://github.com/yakisoba0728/vrfkit), Apache 2.0, with a [small change](readers/valorant/vrfkit-browser.patch) so it runs in a browser. Its notices are in [public/valorant-reader-licenses.txt](public/valorant-reader-licenses.txt). The practice recording comes from the test files of [ValorantReplayParser](https://github.com/michel-giehl/ValorantReplayParser), MIT licensed, with account ids removed.
 - CS2 map images and their positions are downloaded from [cs2-map-icons](https://github.com/MurkyYT/cs2-map-icons), which extracts them from the game. They are the property of Valve.
+- The shapes of CS2's maps are downloaded from [awpy-data](https://github.com/pnxenopoulos/awpy-data), which extracts them from the game. They are the property of Valve.
+- 3D drawing by [three.js](https://threejs.org) and [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh), both MIT licensed.
 - Valorant map images are downloaded from [Valorant-API](https://valorant-api.com). Strafelab was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.
 - The speed graph idea comes from [COPE](https://cope.run/) by HOUNGOUNGAGNE. Strafelab shares no code with it.
 

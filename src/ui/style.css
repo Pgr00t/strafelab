@@ -137,6 +137,25 @@ canvas { display: block; }
 .map .hint { margin-top: 10px; }
 .goto button { margin-left: 8px; padding: 0 8px; min-height: 26px; }
 .goto code { color: var(--ink); white-space: nowrap; }
+.cameras { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 10px; }
+.cameras label { display: flex; align-items: center; gap: 8px; }
+.cameras label span { font-size: 13px; color: var(--quiet); }
+.cameras select { max-width: 200px; }
+.cameras input { width: 16px; height: 16px; margin: 0; accent-color: var(--accurate); }
+.three .screen { height: 500px; }
+@media (min-width: 1300px) { .sync:not(.with-video):has(.three) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+.three canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.three canvas:active { cursor: grabbing; }
+.three canvas:focus-visible { outline-offset: -2px; }
+.three:fullscreen { display: flex; flex-direction: column; border: 0; border-radius: 0; }
+.three:fullscreen .screen { flex: 1; height: auto; }
+.flashed { position: absolute; inset: 0; background: #fff; pointer-events: none; }
+.aim { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; pointer-events: none; --c: #ff6b6b; background: linear-gradient(var(--c) 0 0) center / 2px 100%, linear-gradient(var(--c) 0 0) center / 100% 2px; background-repeat: no-repeat; filter: drop-shadow(0 0 1px #000); mask: radial-gradient(circle, #0000 3px, #000 4px); }
+.aim.steady { --c: #7cc4ff; }
+.speedo { position: absolute; left: 10px; bottom: 10px; padding: 3px 9px; border-radius: 5px; background: #000a; color: #fff; font-size: 13px; pointer-events: none; font-variant-numeric: tabular-nums; }
+.speedo .steady { color: #7cc4ff; }
+.speedo .unsteady { color: #ff6b6b; }
+.waiting { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: #c9c9c9; }
 .round { display: flex; align-items: center; gap: 8px; }
 .round span { font-size: 13px; color: var(--quiet); }
 button:disabled { color: var(--quiet); opacity: 0.6; cursor: default; }

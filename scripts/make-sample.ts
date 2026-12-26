@@ -20,6 +20,7 @@ const length = end - full.firstTick + 1
 const within = <T extends { tick: number }>(a: T[]) => a.filter((e) => e.tick <= end)
 const sample: Match = {
   ...full, length, rounds: keep, shots: within(full.shots), hits: within(full.hits), kills: within(full.kills),
+  ...(full.effects && { effects: within(full.effects) }), ...(full.blinds && { blinds: within(full.blinds) }),
   players: full.players.map((p, i) => ({
     // Valorant players are already listed by agent instead of by name.
     ...p, id: String(i), name: valorant ? p.name : `Player ${i + 1}`,

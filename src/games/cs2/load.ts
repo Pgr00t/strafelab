@@ -1,4 +1,4 @@
-import { Flag, Key, type Hit, type Kill, type Match, type Player, type Round, type Shot, type Stage, type Track } from '../../core/types'
+import { Flag, Key, type Blind, type Effect, type Hit, type Kill, type Match, type Player, type Round, type Shot, type Stage, type Track } from '../../core/types'
 import { gunName, ignoresSpeed, topSpeed, weaponLabel } from './weapons'
 
 type Row = Record<string, any>
@@ -14,10 +14,16 @@ const plain = (v: Map<string, any> | Row): Row => (v instanceof Map ? Object.fro
 
 const TICK_RATE = 64
 const DUCK = 'CCSPlayerPawn.CCSPlayer_MovementServices.m_flDuckAmount'
-const EVENTS = ['fire_bullets', 'weapon_fire', 'player_hurt', 'player_death', 'round_freeze_end', 'round_end']
-const PROPS = ['X', 'Y', 'Z', 'yaw', 'FORWARD', 'LEFT', 'BACK', 'RIGHT', 'is_walking', 'DUCK', 'FIRE', 'active_weapon_name', 'is_scoped', 'is_alive', 'is_airborne', 'team_num', DUCK]
+const EVENTS = ['fire_bullets', 'weapon_fire', 'player_hurt', 'player_death', 'round_freeze_end', 'round_end', 'player_blind', 'smokegrenade_detonate', 'smokegrenade_expired', 'inferno_startburn', 'inferno_expire', 'flashbang_detonate', 'hegrenade_detonate']
+const PROPS = ['X', 'Y', 'Z', 'yaw', 'pitch', 'FORWARD', 'LEFT', 'BACK', 'RIGHT', 'is_walking', 'DUCK', 'FIRE', 'active_weapon_name', 'is_scoped', 'is_alive', 'is_airborne', 'team_num', DUCK]
 const TEAM_T = 2
 const TEAM_CT = 3
+const EFFECTS: Record<string, { kind: Effect['kind']; ends?: string; seconds: number }> = {
+  smokegrenade_detonate: { kind: 'smoke', ends: 'smokegrenade_expired', seconds: 22 },
+  inferno_startburn: { kind: 'fire', ends: 'inferno_expire', seconds: 7 },
+  flashbang_detonate: { kind: 'flash', seconds: 0 },
+  hegrenade_detonate: { kind: 'blast', seconds: 0 },
+}
 /** Faster than any player can run, so a jump this big is a respawn. */
 const TELEPORT_SPEED = 1500
 
@@ -61,6 +67,7 @@ export function loadDemo(parser: DemoParser, file: Uint8Array, onStage: (s: Stag
   const shots: Shot[] = []
   const hits: Hit[] = []
   const kills: Kill[] = []
+  const blinds: Blind[] = []
   const health = new Map<number, number>()
   for (const e of events) {
     if (e.event_name === 'round_freeze_end') health.clear()
@@ -76,6 +83,7 @@ export function loadDemo(parser: DemoParser, file: Uint8Array, onStage: (s: Stag
         tick: e.tick, player: user, weapon, ignoreSpeed: ignoresSpeed(e.weapon),
         recordedInaccuracy: b?.inaccuracy != null ? b.inaccuracy * 1000 : null,
         recoil: b?.recoil_index ?? null,
+        ...(b?.angles_x != null && b.angles_y != null && { aim: [round2(b.angles_x), round2(b.angles_y)] as [number, number] }),
       })
     } else if (e.event_name === 'player_hurt') {
       // The game reports the full force of a killing shot, so cap it at the health that was left.
@@ -83,6 +91,8 @@ export function loadDemo(parser: DemoParser, file: Uint8Array, onStage: (s: Stag
       health.set(user, e.health)
       if (sameTeam(attacker, user, e.tick)) continue
       hits.push({ tick: e.tick, attacker, victim: user, damage, head: e.hitgroup === 'head', weapon: weaponLabel(e.weapon), byGun: gunName(e.weapon) !== null })
+    } else if (e.event_name === 'player_blind') {
+      blinds.push({ tick: e.tick, player: user, seconds: round2(e.blind_duration) })
     } else if (e.event_name === 'player_death') {
       // A teamkill still counts as a death, but not as a kill.
       kills.push({ tick: e.tick, attacker: sameTeam(attacker, user, e.tick) ? -1 : attacker, victim: user, weapon: weaponLabel(e.weapon), head: !!e.headshot })
@@ -93,7 +103,22 @@ export function loadDemo(parser: DemoParser, file: Uint8Array, onStage: (s: Stag
     return a >= 0 && teamAt[a][tick - firstTick] === teamAt[b][tick - firstTick]
   }
 
-  return { game: 'cs2', map: String(header.map_name ?? 'unknown map'), tickRate: TICK_RATE, firstTick, length, players, rounds, shots, hits, kills }
+  return { game: 'cs2', map: String(header.map_name ?? 'unknown map'), tickRate: TICK_RATE, firstTick, length, players, rounds, shots, hits, kills, effects: findEffects(events.filter((e) => inRound(e.tick))), blinds }
+}
+
+const round2 = (v: number) => Math.round(v * 100) / 100
+
+/** Smokes and fires last until the game says they are gone, or their usual time when the round ends first. */
+export function findEffects(events: Row[]): Effect[] {
+  const out: Effect[] = []
+  events.forEach((e, i) => {
+    const found = EFFECTS[e.event_name]
+    if (!found || e.x == null) return
+    // Entity numbers are reused, so only the next matching end counts.
+    const end = found.ends && events.slice(i + 1).find((x) => x.event_name === found.ends && x.entityid === e.entityid)
+    out.push({ kind: found.kind, tick: e.tick, until: end ? end.tick : e.tick + found.seconds * TICK_RATE, x: Math.round(e.x), y: Math.round(e.y), z: Math.round(e.z) })
+  })
+  return out
 }
 
 /**
@@ -120,7 +145,7 @@ export function findRounds(events: Row[]): { number: number; start: number; end:
 function emptyTrack(n: number): Track {
   return {
     x: new Int16Array(n), y: new Int16Array(n), z: new Int16Array(n), speed: new Uint16Array(n), topSpeed: new Uint16Array(n),
-    yaw: new Int16Array(n), keys: new Uint8Array(n), flags: new Uint8Array(n),
+    yaw: new Int16Array(n), pitch: new Int16Array(n), keys: new Uint8Array(n), flags: new Uint8Array(n),
   }
 }
 
@@ -152,6 +177,7 @@ function buildPlayers(c: Row, firstTick: number, length: number) {
     t.y[i] = y
     t.z[i] = c.Z[r] ?? 0
     t.yaw[i] = (c.yaw[r] ?? 0) * 10
+    t.pitch![i] = (c.pitch[r] ?? 0) * 10
     // Speed comes from the distance covered since the previous tick. The parser's own
     // velocity column arrives one tick late, which is enough to misjudge a shot.
     const l = last[p]

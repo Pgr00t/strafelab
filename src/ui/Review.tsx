@@ -1,10 +1,13 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { advise, analyse, type Fight, type PlayerStats } from '../core/analysis'
 import { tickAt } from '../core/sync'
 import { type GameModule, type GameRules, type Match } from '../core/types'
 import { clock, Playback, RoundBar } from './Playback'
 import { AddRecording, RecordingPanel, useRecording } from './Recording'
 import { Timeline } from './Timeline'
+
+/** The 3D code is large, so it loads only when it is used. */
+const View3D = lazy(() => import('./View3D'))
 
 const PCT = (v: number | null) => (v === null ? '–' : `${Math.round(v * 100)}%`)
 const MS = (v: number | null) => (v === null ? '–' : `${Math.round(v)} ms`)
@@ -45,6 +48,7 @@ export function Review({ match, game, sample, video: videoFile, onVideo }: Props
   const [playing, setPlaying] = useState(false)
   const [rate, setRate] = useState(0.25)
   const [whole, setWhole] = useState(false)
+  const [in3D, setIn3D] = useState(game.has3D)
   const at = useRef(tick)
   const recording = useRecording(match, videoFile)
   const { timeAt, offset } = recording
@@ -149,6 +153,12 @@ export function Review({ match, game, sample, video: videoFile, onVideo }: Props
     setPlayer(p)
     pick(opener(p), analysis.fights[p])
   }
+  const switcher = game.has3D && (
+    <div className="rates" role="group" aria-label="Playback view">
+      <button className={in3D ? 'on' : ''} aria-pressed={in3D} onClick={() => setIn3D(true)}>3D</button>
+      <button className={in3D ? '' : 'on'} aria-pressed={!in3D} onClick={() => setIn3D(false)}>Map</button>
+    </div>
+  )
   const me = analysis.stats[player]
   const advice = advise(analysis.stats, player, game.rules)
   const name = (p: number) => match.players[p]?.name ?? 'the map'
@@ -233,7 +243,13 @@ export function Review({ match, game, sample, video: videoFile, onVideo }: Props
           {!videoFile && <AddRecording onPick={onVideo} />}
           <div className={videoFile ? 'sync with-video' : 'sync'}>
             {videoFile && <RecordingPanel recording={recording} tick={tick} tickRate={match.tickRate} onPick={onVideo} onHold={() => setPlaying(false)} />}
-            <Playback match={match} game={game} player={player} round={round} tick={tick} shots={roundShots} sample={sample} />
+            {in3D ? (
+              <Suspense fallback={<figure className="map three">Loading the 3D view</figure>}>
+                <View3D match={match} game={game} player={player} round={round} tick={tick} shots={roundShots} switcher={switcher} />
+              </Suspense>
+            ) : (
+              <Playback match={match} game={game} player={player} round={round} tick={tick} shots={roundShots} sample={sample} switcher={switcher} />
+            )}
             <Timeline match={match} rules={game.rules} player={player} fight={fight ?? NO_FIGHT} from={from} to={to} zero={round.start} tick={tick} onSeek={jump} />
           </div>
         </div>

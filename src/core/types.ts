@@ -14,6 +14,8 @@ export interface Track {
   topSpeed: Uint16Array
   /** View direction, tenths of a degree. */
   yaw: Int16Array
+  /** Up and down view direction, tenths of a degree, down is positive. Missing when the reader doesn't have it. */
+  pitch?: Int16Array
   keys: Uint8Array
   flags: Uint8Array
 }
@@ -44,6 +46,8 @@ export interface Shot {
   recordedInaccuracy: number | null
   /** 0 on the first bullet of a spray. Null when the file lacks it. */
   recoil: number | null
+  /** Direction the gun pointed, recoil included, in degrees: up and down, then around. */
+  aim?: [pitch: number, yaw: number]
 }
 
 export interface Hit {
@@ -64,6 +68,23 @@ export interface Kill {
   head: boolean
 }
 
+/** Something thrown that changes what players can see or where they can go. */
+export interface Effect {
+  kind: 'smoke' | 'fire' | 'flash' | 'blast'
+  tick: number
+  /** Tick it is gone. The same as `tick` for flashes and blasts. */
+  until: number
+  x: number
+  y: number
+  z: number
+}
+
+export interface Blind {
+  tick: number
+  player: number
+  seconds: number
+}
+
 export interface Match {
   game: string
   map: string
@@ -76,6 +97,9 @@ export interface Match {
   shots: Shot[]
   hits: Hit[]
   kills: Kill[]
+  /** Missing when the reader doesn't have them. */
+  effects?: Effect[]
+  blinds?: Blind[]
 }
 
 export interface GameRules {
@@ -135,6 +159,8 @@ export interface GameModule {
   sideNames: [string, string]
   /** Height of the close-up map view, in the game's own distance units. */
   mapSpan: number
+  /** Whether the shapes of this game's maps can be downloaded for the 3D view. */
+  has3D: boolean
   /** Console command that takes the game's own replay player to a tick. Null if there is none. */
   gotoCommand: ((tick: number) => string) | null
   /** Shown instead of the file picker while the game is planned. */
