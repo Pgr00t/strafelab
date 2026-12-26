@@ -94,7 +94,7 @@ export function App() {
       {practising ? (
         <Practice key={game.id} game={game} />
       ) : state.at === 'review' ? (
-        <Review key={state.match.firstTick + state.match.map} match={state.match} game={game} />
+        <Review key={state.match.firstTick + state.match.map} match={state.match} game={game} sample={state.sample} />
       ) : (
         <main className="start">
           <h1>See why your shots miss</h1>

@@ -2,7 +2,7 @@
 
 Strafelab reads a finished Counter-Strike 2 or Valorant match and shows how fast you were moving at every bullet, which keys you pressed, and how long you waited after stopping.
 
-![A fight in Strafelab, with speed, shots and keys on one timeline](docs/screenshot.png)
+![A fight in Strafelab, with the match on the map next to speed, shots and keys](docs/screenshot.png)
 
 It runs in your browser. The match file stays on your computer. Strafelab only reads that file and never touches the running game.
 
@@ -20,6 +20,17 @@ Open the address it prints, pick your game, then drop in a match file or try the
 **Counter-Strike 2:** open Watch, then Your Matches, and download a match. The file is saved in `csgo/replays`. Unpack `.gz`, `.bz2` or `.zst` files first. CS:GO demos can't be read.
 
 **Valorant:** open Career, then Match History, and download a match's replay. On Windows the `.vrf` file is saved in `%LOCALAPPDATA%\VALORANT\Saved\Demos`. Players are listed by agent, not by name.
+
+## Match playback
+
+The match plays back on the game's own overhead map, next to the speed graph. Both always show the same moment.
+
+- **Pick a fight** to land on its first shot, then step through with **Previous shot** and **Next shot**, or one tick at a time with the arrow keys.
+- **Whole round** plays everything from start to finish. Drag along the round bar to go to any moment.
+- **Lines** are bullets. A solid line ends at the player it hit. A dashed line shows where the shooter was looking. Crosses mark deaths.
+- **To see it in 3D in CS2**, open the same demo in the game and enter the `demo_gototick` command shown under the map. A demo stores positions, not video, so Strafelab can't show the first-person view itself.
+
+The map images belong to Valve and Riot Games, so they are not in this repo. `npm run dev` downloads them the first time. After a game update, run `npm run maps` to get the newest ones. A map without an official overhead image, such as most workshop maps, shows positions only. Smokes, grenades and the bomb are not drawn yet.
 
 ## Practice
 
@@ -101,6 +112,8 @@ npm run sample -- path/to/match.dem 5      # rebuilds a sample, with names remov
 
 - Demo reading by [demoparser](https://github.com/LaihoE/demoparser), through the [@counterstrat/demoparser](https://github.com/counterstrat/demoparser) build. Both are MIT licensed. The sample match comes from demoparser's test file, with names and ids removed.
 - Valorant replay reading by [vrfkit](https://github.com/yakisoba0728/vrfkit), Apache 2.0, with a [small change](readers/valorant/vrfkit-browser.patch) so it runs in a browser. Its notices are in [public/valorant-reader-licenses.txt](public/valorant-reader-licenses.txt). The practice recording comes from the test files of [ValorantReplayParser](https://github.com/michel-giehl/ValorantReplayParser), MIT licensed, with account ids removed.
+- CS2 map images and their positions are downloaded from [cs2-map-icons](https://github.com/MurkyYT/cs2-map-icons), which extracts them from the game. They are the property of Valve.
+- Valorant map images are downloaded from [Valorant-API](https://valorant-api.com). Strafelab was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.
 - The speed graph idea comes from [COPE](https://cope.run/) by HOUNGOUNGAGNE. Strafelab shares no code with it.
 
 Strafelab is not affiliated with Valve, Riot Games or Electronic Arts. [MIT licensed](LICENSE).

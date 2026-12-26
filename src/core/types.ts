@@ -135,6 +135,8 @@ export interface GameModule {
   sideNames: [string, string]
   /** Height of the close-up map view, in the game's own distance units. */
   mapSpan: number
+  /** Console command that takes the game's own replay player to a tick. Null if there is none. */
+  gotoCommand: ((tick: number) => string) | null
   /** Shown instead of the file picker while the game is planned. */
   note: string
   /** Null until the game's reader is connected. */

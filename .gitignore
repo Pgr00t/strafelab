@@ -3,3 +3,4 @@ dist
 *.dem
 *.dem.*
 .DS_Store
+public/maps

@@ -9,7 +9,10 @@
     "node": ">=22"
   },
   "scripts": {
+    "maps": "tsx scripts/get-maps.ts",
+    "predev": "tsx scripts/get-maps.ts --missing",
     "dev": "vite",
+    "prebuild": "tsx scripts/get-maps.ts --missing",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

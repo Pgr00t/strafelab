@@ -16,6 +16,7 @@ export const games: GameModule[] = [
     },
     sideNames: ['T', 'CT'],
     mapSpan: 1700,
+    gotoCommand: (tick) => `demo_gototick ${tick}`,
     note: '',
     files: {
       extension: '.dem',
@@ -41,6 +42,7 @@ export const games: GameModule[] = [
     },
     sideNames: ['Attack', 'Defense'],
     mapSpan: 3200,
+    gotoCommand: null,
     note: '',
     files: {
       extension: '.vrf',
@@ -59,6 +61,7 @@ export const games: GameModule[] = [
     drill: null,
     sideNames: ['Squad', 'Enemies'],
     mapSpan: 1700,
+    gotoCommand: null,
     note: 'Planned. Apex has no replay file for normal matches, so it needs its own data source and metrics.',
     files: null,
   },

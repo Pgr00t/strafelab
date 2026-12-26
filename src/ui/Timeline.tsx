@@ -14,11 +14,15 @@ const TOP_RATIO = 1.1
 
 const VERDICT: Record<JudgedShot['verdict'], string> = { accurate: 'Accurate', moving: 'Too fast', air: 'In the air' }
 
+/** Seconds, or minutes and seconds from one minute on, to match the round clock. */
+const time = (s: number, digits: number) =>
+  s < 60 ? `${digits && s % 1 ? s.toFixed(digits) : Number(s.toFixed(digits))} s` : `${Math.floor(s / 60)}:${(s % 60).toFixed(digits).padStart(digits ? digits + 3 : 2, '0')}`
+
 interface Props {
   match: Match
   rules: GameRules
   player: number
-  fight: Fight
+  fight: Pick<Fight, 'shots' | 'quickStops'>
   from: number
   to: number
   tick: number
@@ -100,7 +104,7 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek, 
         </ul>
       </figcaption>
       <p className="readout" aria-live="off">
-        <span>{Math.max(0, (shown - zero) / match.tickRate).toFixed(2)} s</span>
+        <span>{time(Math.max(0, (shown - zero) / match.tickRate), 2)}</span>
         <span>{Math.round(speedRatio(track, i) * 100)}% speed</span>
         <span>{keys.length ? keys.join(' + ') : 'No keys'}</span>
         {shot && (
@@ -150,7 +154,7 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek, 
           <line x1={LEFT} x2={LEFT + inner} y1={lineY} y2={lineY} className="limit" />
           <text x={LEFT - 8} y={lineY + 4} textAnchor="end" className="strong">{+(rules.accurateBelow * 100).toFixed(1)}%</text>
           {marks.map((s) => (
-            <text key={s} x={x(zero + s * match.tickRate)} y={TOP + PLOT + 17} textAnchor={zero + s * match.tickRate > from ? 'middle' : 'start'}>{s} s</text>
+            <text key={s} x={x(zero + s * match.tickRate)} y={TOP + PLOT + 17} textAnchor={zero + s * match.tickRate > from ? 'middle' : 'start'}>{time(s, step < 1 ? 2 : 0)}</text>
           ))}
           <path d={drawing.line} className="speed" />
           {lanes.map(([name], n) => (
@@ -162,7 +166,7 @@ export function Timeline({ match, rules, player, fight, from, to, tick, onSeek, 
           {drawing.bars.map((b, n) => (
             <rect key={n} x={x(b.a)} width={Math.max(1.5, x(Math.min(b.b, to)) - x(b.a))} y={LANES_AT + b.lane * LANE + 3} height={LANE - 5} rx={2} className="key" />
           ))}
-          <line x1={x(tick)} x2={x(tick)} y1={TOP} y2={height} className="now" />
+          {tick >= from && tick <= to && <line x1={x(tick)} x2={x(tick)} y1={TOP} y2={height} className="now" />}
           {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={TOP} y2={height} className="hover" />}
           {fight.shots.map((s) => (
             <g key={s.index}>

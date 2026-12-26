@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { advise, analyse, type Fight, type PlayerStats } from '../core/analysis'
-import { Flag, type GameModule, type GameRules, type Match } from '../core/types'
-import { MapView } from './MapView'
+import { type GameModule, type GameRules, type Match } from '../core/types'
+import { clock, Playback, RoundBar } from './Playback'
 import { Timeline } from './Timeline'
 
 const PCT = (v: number | null) => (v === null ? '–' : `${Math.round(v * 100)}%`)
@@ -9,63 +9,92 @@ const MS = (v: number | null) => (v === null ? '–' : `${Math.round(v)} ms`)
 const NUM = (v: number | null) => (v === null ? '–' : `${Math.round(v)}`)
 const RATES = [1, 0.5, 0.25, 0.1]
 
-export function Review({ match, game }: { match: Match; game: GameModule }) {
+const NO_FIGHT: Pick<Fight, 'shots' | 'quickStops'> = { shots: [], quickStops: [] }
+/** Length of the graph while no fight is going on. */
+const QUIET_S = 6
+
+export function Review({ match, game, sample }: { match: Match; game: GameModule; sample: boolean }) {
   const analysis = useMemo(() => analyse(match, game.rules), [match, game])
   const [player, setPlayer] = useState(() => analysis.stats.reduce((best, s) => (s.kills > analysis.stats[best].kills ? s.player : best), 0))
   const fights = analysis.fights[player]
   const opener = (p: number) => Math.max(0, analysis.fights[p].findIndex((f) => f.kills.length > 0 && f.shots.length > 0))
-  const [picked, setPicked] = useState(() => opener(player))
-  const fight = fights[Math.min(picked, fights.length - 1)] as Fight | undefined
-
-  const { from, to } = useMemo(() => {
-    if (!fight) return { from: match.firstTick, to: match.firstTick + 1 }
-    const round = match.rounds.find((r) => r.number === fight.round)!
+  /** The graph and playback leave a little room around each fight. */
+  const span = (f: Fight) => {
+    const r = match.rounds.find((r) => r.number === f.round)!
     return {
-      from: Math.max(round.start, Math.round(fight.start - match.tickRate * 1.5)),
-      to: Math.min(round.end, Math.round(fight.end + match.tickRate * 0.75)),
+      from: Math.max(r.start, Math.round(f.start - match.tickRate * 1.5)),
+      to: Math.min(r.end, Math.round(f.end + match.tickRate * 0.75)),
     }
-  }, [fight, match])
+  }
+  /** A fight opens on its first shot, so the graph and playback show something useful at once. */
+  const opening = (f: Fight | undefined) => f?.shots[0]?.tick ?? f?.start ?? match.rounds[0].start
 
-  const [tick, setTick] = useState(from)
+  const [picked, setPicked] = useState(() => opener(player))
+  const [tick, setTick] = useState(() => opening(fights[opener(player)]))
   const [playing, setPlaying] = useState(false)
   const [rate, setRate] = useState(0.25)
-  const at = useRef(from)
+  const [whole, setWhole] = useState(false)
+  const at = useRef(tick)
+
+  const round = match.rounds.find((r) => tick >= r.start && tick <= r.end)!
+  const covers = (f: Fight | undefined) => f !== undefined && f.round === round.number && tick >= span(f).from && tick <= span(f).to
+  // Fights can overlap at the edges, so the one that was picked goes first.
+  const current = covers(fights[picked]) ? picked : fights.findIndex(covers)
+  const fight = fights[current] as Fight | undefined
+  const { from, to } = useMemo(() => {
+    if (fight) return span(fight)
+    const page = QUIET_S * match.tickRate
+    const from = round.start + Math.floor((tick - round.start) / page) * page
+    return { from, to: Math.min(round.end, from + page) }
+    // eslint-disable-next-line
+  }, [fight, round, fight ? 0 : Math.floor((tick - round.start) / (QUIET_S * match.tickRate))])
+  const roundShots = useMemo(() => analysis.shots.filter((s) => s.tick >= round.start && s.tick <= round.end), [analysis, round])
+  const myShots = useMemo(() => roundShots.filter((s) => s.player === player), [roundShots, player])
+
   const seek = (t: number) => {
-    at.current = Math.min(to, Math.max(from, t))
+    at.current = Math.min(round.end, Math.max(round.start, t))
     setTick(at.current)
   }
-
-  // Start each fight on its first shot, so the graph and map show something useful at once.
-  useEffect(() => {
+  const jump = (t: number) => {
     setPlaying(false)
-    seek(fight?.shots[0]?.tick ?? fight?.start ?? from)
-    // eslint-disable-next-line
-  }, [fight, from])
+    at.current = t
+    setTick(t)
+  }
+  const pick = (i: number, list = fights) => {
+    setPicked(i)
+    setWhole(false)
+    jump(opening(list[i]))
+  }
 
+  // Playback stops at the end of the fight, or of the round when the whole round is wanted.
+  const stopAt = whole || !fight ? round.end : to
   useEffect(() => {
     if (!playing) return
     let last = performance.now()
     let frame = requestAnimationFrame(function step(now) {
-      seek(at.current + ((now - last) / 1000) * match.tickRate * rate)
+      at.current = Math.min(stopAt, at.current + ((now - last) / 1000) * match.tickRate * rate)
+      setTick(at.current)
       last = now
-      if (at.current >= to) setPlaying(false)
+      if (at.current >= stopAt) setPlaying(false)
       else frame = requestAnimationFrame(step)
     })
     return () => cancelAnimationFrame(frame)
     // eslint-disable-next-line
-  }, [playing, rate, to])
+  }, [playing, rate, stopAt])
 
   const toggle = () => {
-    if (!playing && at.current >= to) seek(from)
+    if (!playing && at.current >= stopAt) seek(whole || !fight ? round.start : from)
     setPlaying(!playing)
   }
+  const previousShot = myShots.findLast((s) => s.tick < Math.floor(tick))
+  const nextShot = myShots.find((s) => s.tick > tick)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('select, input, button, summary')) return
       if (e.code === 'Space') toggle()
-      else if (e.code === 'ArrowRight') seek(Math.floor(at.current) + 1)
-      else if (e.code === 'ArrowLeft') seek(Math.ceil(at.current) - 1)
+      else if (e.code === 'ArrowRight') e.shiftKey ? nextShot && jump(nextShot.tick) : jump(Math.min(round.end, Math.floor(at.current) + 1))
+      else if (e.code === 'ArrowLeft') e.shiftKey ? previousShot && jump(previousShot.tick) : jump(Math.max(round.start, Math.ceil(at.current) - 1))
       else return
       e.preventDefault()
     }
@@ -75,7 +104,7 @@ export function Review({ match, game }: { match: Match; game: GameModule }) {
 
   const choose = (p: number) => {
     setPlayer(p)
-    setPicked(opener(p))
+    pick(opener(p), analysis.fights[p])
   }
   const me = analysis.stats[player]
   const advice = advise(analysis.stats, player, game.rules)
@@ -107,43 +136,63 @@ export function Review({ match, game }: { match: Match; game: GameModule }) {
         </dl>
       </section>
 
-      {fight ? (
-        <section className="replay">
-          <nav aria-label="Fights">
-            <h2>Fights</h2>
-            <ol>
-              {fights.map((f, i) => (
-                <li key={i}>
-                  <button className={f === fight ? 'on' : ''} aria-current={f === fight} onClick={() => setPicked(i)}>
-                    <span>Round {f.round}</span>
-                    <span>{outcome(f, name)}</span>
-                    <small>{shotCount(f)}</small>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </nav>
-          <div className="stage">
-            <div className="controls">
-              <button className="play" onClick={toggle}>
-                {playing ? 'Pause' : 'Play'}
+      <section className="replay">
+        <nav aria-label="Fights">
+          <h2>Fights</h2>
+          <ol>
+            {!fights.length && <li className="none">{name(player)} took part in no gunfights in this match.</li>}
+            {fights.map((f, i) => (
+              <li key={i}>
+                <button className={i === current ? 'on' : ''} aria-current={i === current} onClick={() => pick(i)}>
+                  <span>Round {f.round}, {clock((opening(f) - match.rounds.find((r) => r.number === f.round)!.start) / match.tickRate)}</span>
+                  <span>{outcome(f, name)}</span>
+                  <small>{shotCount(f)}</small>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </nav>
+        <div className="stage">
+          <div className="controls">
+            <button className="play" onClick={toggle}>
+              {playing ? 'Pause' : 'Play'}
+            </button>
+            <div className="rates" role="group" aria-label="How much to play">
+              <button className={whole ? '' : 'on'} aria-pressed={!whole} onClick={() => (fight ? setWhole(false) : fights.length && pick(Math.min(picked, fights.length - 1)))}>
+                This fight
               </button>
-              <div className="rates" role="group" aria-label="Playback speed">
-                {RATES.map((r) => (
-                  <button key={r} className={r === rate ? 'on' : ''} aria-pressed={r === rate} onClick={() => setRate(r)}>
-                    {r}×
-                  </button>
-                ))}
-              </div>
-              <span className="hint">Space plays, arrow keys step one tick</span>
+              <button className={whole ? 'on' : ''} aria-pressed={whole} onClick={() => setWhole(true)}>
+                Whole round
+              </button>
             </div>
-            <Timeline match={match} rules={game.rules} player={player} fight={fight} from={from} to={to} tick={tick} onSeek={(t) => { setPlaying(false); seek(t) }} />
-            <MapView match={match} player={player} round={fight.round} tick={tick} shots={fight.shots} sideNames={game.sideNames} mapSpan={game.mapSpan} />
+            <div className="rates" role="group" aria-label="Playback speed">
+              {RATES.map((r) => (
+                <button key={r} className={r === rate ? 'on' : ''} aria-pressed={r === rate} onClick={() => setRate(r)}>
+                  {r}×
+                </button>
+              ))}
+            </div>
+            <div className="rates" role="group" aria-label="Jump between shots">
+              <button disabled={!previousShot} onClick={() => jump(previousShot!.tick)}>Previous shot</button>
+              <button disabled={!nextShot} onClick={() => jump(nextShot!.tick)}>Next shot</button>
+            </div>
+            <label className="round">
+              <span>Round</span>
+              <select value={round.number} onChange={(e) => { setWhole(true); jump(match.rounds.find((r) => r.number === Number(e.target.value))!.start) }}>
+                {match.rounds.map((r) => (
+                  <option key={r.number}>{r.number}</option>
+                ))}
+              </select>
+            </label>
+            <span className="hint">Space plays. Arrow keys step one tick, or one shot with Shift.</span>
           </div>
-        </section>
-      ) : (
-        <p className="notice">{name(player)} took part in no gunfights in this match.</p>
-      )}
+          <RoundBar match={match} player={player} round={round} fights={fights} shots={myShots} span={span} tick={tick} onSeek={jump} />
+          <div className="sync">
+            <Playback match={match} game={game} player={player} round={round} tick={tick} shots={roundShots} sample={sample} />
+            <Timeline match={match} rules={game.rules} player={player} fight={fight ?? NO_FIGHT} from={from} to={to} zero={round.start} tick={tick} onSeek={jump} />
+          </div>
+        </div>
+      </section>
 
       <Compare match={match} rules={game.rules} stats={analysis.stats} player={player} onPick={choose} />
     </main>
@@ -174,7 +223,7 @@ function shotCount(f: Fight) {
   return `${judged.filter((s) => s.verdict === 'accurate').length} of ${judged.length} ${judged.length === 1 ? 'bullet' : 'bullets'} accurate`
 }
 
-function Compare({ match, rules, stats, player, onPick }: { match: Match; rules: GameRules; stats: PlayerStats[]; player: number; onPick: (p: number) => void }) {
+const Compare = memo(function Compare({ match, rules, stats, player, onPick }: { match: Match; rules: GameRules; stats: PlayerStats[]; player: number; onPick: (p: number) => void }) {
   const rows = [...stats].sort((a, b) => match.players[a.player].team - match.players[b.player].team || b.kills - a.kills)
   return (
     <section className="compare">
@@ -219,6 +268,4 @@ function Compare({ match, rules, stats, player, onPick }: { match: Match; rules:
       </div>
     </section>
   )
-}
-
-export const alive = (match: Match, p: number, tick: number) => (match.players[p].track.flags[Math.floor(tick) - match.firstTick] & Flag.Alive) !== 0
+}, (a, b) => a.match === b.match && a.player === b.player)
