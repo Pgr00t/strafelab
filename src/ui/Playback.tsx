@@ -85,12 +85,8 @@ export function Playback({ match, game, player, round, tick, shots, sample }: Pr
         u0 = Math.min(u0, u); u1 = Math.max(u1, u)
         v0 = Math.min(v0, v); v1 = Math.max(v1, v)
       }
-    if (art.state === 'ready') {
-      // With little movement, still show enough of the map to recognise the place.
-      const widen = (a: number, b: number): [number, number] => (b - a < 0.6 ? [(a + b) / 2 - 0.3, (a + b) / 2 + 0.3] : [a, b])
-      ;[u0, u1] = widen(u0, u1)
-      ;[v0, v1] = widen(v0, v1)
-    }
+    // With few players, much of the map goes unused. Show all of it, so the place is easy to recognise.
+    if (art.state === 'ready' && Math.max(u1 - u0, v1 - v0) < 0.6) return { u0: 0, u1: 1, v0: 0, v1: 1 }
     return { u0, u1, v0, v1 }
   }, [match, place, art])
 
